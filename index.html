@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="es">
-<head><script type='text/javascript' nonce='d6XqYYfBSKU8fIZw1BbZHg==' src='https://contribution.usercontent.google.com/H3skVBCjPg9SAyRiYznP7sgoyWihPwtY3dGJOJVqZSMZALrYILnj6TBm27qr-wgMG8hjf1J2bhW1xu4xiCICqqeSUyZeAgMuf9n3e8dIUlqhOkxsieeQlolozgt8sJ14qmhY82DQYYGLZCa8SZx0tcthNzTsvv0plHVoqayc0LvcCWt8AGjB3ytu_qpX7KtbilWYTtHOl9cvsMrf6YG2e5TlnxhbUC1MQ3_N3TbioiJPZl7iR4uVH3bdrBENjep1jiqcTuKkxuwrbv05acq9I--q76yQ8Muce3zNoR-xlerwCQWbIBVwtfN7jFwauQkmmIVvCAIu2LhImxAw25ixaSUkVVZZkNTm4p6gTL5Lhr-Up2U_kLzUIC2C4CmLteFv7g_nKW-fHUxFcz6ijT8nio-0jrfcBuOMCdjKeToLsCCL4r5sJXRwDkrfmAQdieOViZYOsUJy_cEpXHTxnD8oK-cBzIQ_9V7RQBDBKLKR86p5bsKeAWyjPD8UK_sbXXNej7MSmLau5F31x82SNeIkLBzbIuFCcRcEHwVnXhdnCl6XvhrSwfxGMO8dV-9VblOWlEGgWxomDNyDDKCu9sTFTvSCKDvsbbIAQUnTcFjYBflNvcj9v8r9ejWO5M90eDUMmyAQv_iIDjgvWd0tav7f3J7hegWEk3F_o-Lwp1sUlxUSDk7ZoDWYrhFMNPP4Ymw2lW8mMvfz9PUHUa1NkAx1dlIVzOkCYzJaSQKYex8vczEXmltcaw'></script>
+<head><script type='text/javascript' nonce='4sZRl+vhKJetDFu8ZfLd6w==' src='https://contribution.usercontent.google.com/NB1Qymd8Z_mxNZyG9mRmzqYhMWtYllTNUK8paRtqhpG5ZmF6rc8aLYDm_6PTdaOFArL0uVzjUpVBL7PNzB7G4NyEEN3sHknOBl7vxzQwlVKBQZuNVz7z27xLKEKzXBtGv2yK5o6ZJyI4MYetPC72bo9aSAAwBe1FD-zaxjD2Ikugd03H1j-KMLg0yhCFcRoEGK6b03Nrxgz2jbdecJ1g6iRAbJ2zQvKzVV2AsgC6jWa1hEAv9-Pr1cjPqyiS7t0Wwp2m_zgNVl8isbwKALpdxliJ0cyGqkzsAYc-1PRAbbTOEBSDHa5XScwGutuJmsCnsYMP-wFsQ6pUIvfp7jmGms6yinnwg-oskhPsmdteY1SpjbDGy00xCitCikrqIjdcaSALYLHrhXXBnwB1IFTgAOqUlIyMe0PQ8H5jKB0eejnedAXAebgD207BAYyb6srnFx2z_wZSD4pFpxl3JZeNZJK92hwfU-3VBe6NrV1bYSln8H4_Xa7v3mVpif2wPPVg3J8Vy5poXABZgxIlOJy2PWdCGB39pcoPnzNWvJuIBpth4DOcM_yCfftEkLzODwbNdSJvjdcr_sNcmCjZa8Zl5c4dT5dnytMentMTfML0ctR-tWPS26Yy31QTBhIVAMdfh9RvAQP6maharU7NrqGY0JuDY4WJEkIe-XTp2dzmfRnlpEgErpvQtPeIPEzLrj0XfNexFT__YnwZ9PEz-eJiexvmxQiPqM1KFYE6lH5ctel5FHby0A'></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Control de Asistencia Obra - App Interactiva</title>
@@ -32,6 +32,7 @@
       modalNota: null, // { regId, fechaISO, texto }
       modalExportar: false,
       modalNuevoTrabajador: false,
+      modalEditarTrabajadorId: null,
       exportDesde: 1,
       exportHasta: 12,
       avisoAdmin: "Recuerden usar casco y botas de seguridad en todas las obras. Reportar cambios de lugar al marcar entrada.",
@@ -166,6 +167,12 @@
         msgTrabajadorAgregado: "Trabajador agregado correctamente.",
         msgIdExistente: "Ya existe un trabajador con ese ID.",
         msgCamposReq: "Por favor completa el ID, nombre y contraseña.",
+        editarUsuario: "Editar usuario",
+        editarTrabajadorTitulo: "Editar Información y Credenciales",
+        editarTrabajadorSub: "Modifica ID/usuario, nombre, puesto o contraseña. Si cambias el ID, se actualizan sus registros.",
+        msgTrabajadorActualizado: "Información del trabajador actualizada correctamente.",
+        eliminarTrabajador: "Eliminar",
+        confirmarEliminarTrabajador: "¿Seguro que deseas eliminar este trabajador? Se conservarán o no se mostrarán en el listado.",
         ant: "← Ant",
         sig: "Sig →",
         volver: "← Back",
@@ -253,6 +260,12 @@
         msgTrabajadorAgregado: "Worker added successfully.",
         msgIdExistente: "A worker with that ID already exists.",
         msgCamposReq: "Please fill in the ID, name, and password.",
+        editarUsuario: "Edit user",
+        editarTrabajadorTitulo: "Edit Info & Credentials",
+        editarTrabajadorSub: "Update ID/username, name, role, or password. Changing ID also updates their attendance records.",
+        msgTrabajadorActualizado: "Worker information updated successfully.",
+        eliminarTrabajador: "Delete",
+        confirmarEliminarTrabajador: "Are you sure you want to delete this worker?",
         ant: "← Prev",
         sig: "Next →",
         volver: "← Back",
@@ -895,6 +908,74 @@
         .filter((n) => !isNaN(n));
       const maxId = nums.length > 0 ? Math.max(...nums) : 1000;
       return String(maxId + 1);
+    }
+
+    function abrirModalEditarTrabajador(empId) {
+      estado.modalEditarTrabajadorId = empId;
+      render();
+    }
+
+    function cerrarModalEditarTrabajador() {
+      estado.modalEditarTrabajadorId = null;
+      render();
+    }
+
+    function guardarEdicionTrabajador(e, empIdOriginal) {
+      e.preventDefault();
+      const idx = estado.empleados.findIndex((em) => em.id === empIdOriginal);
+      if (idx === -1) return;
+
+      const nuevoId = (document.getElementById("editEmpId").value || "").trim().toUpperCase();
+      const nombre = (document.getElementById("editEmpNombre").value || "").trim();
+      const puesto = (document.getElementById("editEmpPuesto").value || "").trim() || (estado.idioma === "es" ? "Ayudante General" : "General Worker");
+      const pass = (document.getElementById("editEmpPass").value || "").trim();
+
+      if (!nuevoId || !nombre || !pass) {
+        mostrarMensaje(t("msgCamposReq"));
+        return;
+      }
+      if (nuevoId === "ADMIN") {
+        mostrarMensaje(t("msgIdExistente"));
+        return;
+      }
+      if (nuevoId !== empIdOriginal && estado.empleados.some((em) => em.id.toUpperCase() === nuevoId)) {
+        mostrarMensaje(t("msgIdExistente"));
+        return;
+      }
+
+      estado.empleados[idx] = {
+        ...estado.empleados[idx],
+        id: nuevoId,
+        nombre,
+        puesto,
+        pass,
+      };
+
+      if (nuevoId !== empIdOriginal) {
+        estado.registros.forEach((r) => {
+          if (r.empId === empIdOriginal) r.empId = nuevoId;
+        });
+        if (estado.trabajadorSeleccionadoId === empIdOriginal) {
+          estado.trabajadorSeleccionadoId = nuevoId;
+        }
+      }
+
+      estado.modalEditarTrabajadorId = null;
+      guardarEnLocal();
+      mostrarMensaje(`${t("msgTrabajadorActualizado")} (${nombre} - ID: ${nuevoId})`);
+    }
+
+    function eliminarTrabajador(empId) {
+      if (!confirm(t("confirmarEliminarTrabajador"))) return;
+      estado.empleados = estado.empleados.filter((em) => em.id !== empId);
+      if (estado.trabajadorSeleccionadoId === empId) {
+        estado.trabajadorSeleccionadoId = null;
+      }
+      if (estado.modalEditarTrabajadorId === empId) {
+        estado.modalEditarTrabajadorId = null;
+      }
+      guardarEnLocal();
+      render();
     }
 
     function guardarNuevoTrabajador(e) {
@@ -1629,25 +1710,35 @@
           const pendientes = regs.filter((r) => !r.entrada || !r.salida).length;
 
           return `
-            <button
-              type="button"
-              onclick="estado.trabajadorSeleccionadoId='${emp.id}'; estado.semanaOffset=0; render();"
-              class="w-full text-left bg-white hover:bg-blue-50/50 border border-slate-200 hover:border-blue-300 rounded-2xl p-4 shadow-sm transition flex items-center justify-between gap-3"
-            >
-              <div class="flex items-center gap-3 min-w-0">
-                <div class="w-11 h-11 rounded-xl bg-blue-100 text-blue-900 font-bold flex items-center justify-center shrink-0">
-                  ${emp.nombre.split(" ").map((n) => n[0]).slice(0, 2).join("")}
+            <div class="bg-white hover:bg-blue-50/50 border border-slate-200 hover:border-blue-300 rounded-2xl p-4 shadow-sm transition flex items-center justify-between gap-3">
+              <button
+                type="button"
+                onclick="estado.trabajadorSeleccionadoId='${emp.id}'; estado.semanaOffset=0; render();"
+                class="flex-1 text-left flex items-center justify-between gap-3 min-w-0"
+              >
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="w-11 h-11 rounded-xl bg-blue-100 text-blue-900 font-bold flex items-center justify-center shrink-0">
+                    ${emp.nombre.split(" ").map((n) => n[0]).slice(0, 2).join("")}
+                  </div>
+                  <div class="min-w-0">
+                    <div class="font-bold text-slate-900 truncate">${emp.nombre}</div>
+                    <div class="text-xs text-slate-500">ID: ${emp.id} • ${emp.puesto} • Pass: ${emp.pass}</div>
+                  </div>
                 </div>
-                <div class="min-w-0">
-                  <div class="font-bold text-slate-900 truncate">${emp.nombre}</div>
-                  <div class="text-xs text-slate-500">ID: ${emp.id} • ${emp.puesto}</div>
+                <div class="text-right shrink-0">
+                  <div class="font-extrabold text-blue-900 text-sm sm:text-base">${totalHoras} hrs</div>
+                  <div class="text-[11px] text-slate-500">${dias} ${t("dias")}${pendientes > 0 ? ` • <span class="text-amber-600 font-semibold">${pendientes} ${t("pend")}</span>` : ""}</div>
                 </div>
-              </div>
-              <div class="text-right shrink-0">
-                <div class="font-extrabold text-blue-900 text-sm sm:text-base">${totalHoras} hrs</div>
-                <div class="text-[11px] text-slate-500">${dias} ${t("dias")}${pendientes > 0 ? ` • <span class="text-amber-600 font-semibold">${pendientes} ${t("pend")}</span>` : ""}</div>
-              </div>
-            </button>
+              </button>
+              <button
+                type="button"
+                onclick="abrirModalEditarTrabajador('${emp.id}')"
+                class="px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 hover:bg-blue-100 hover:border-blue-300 text-xs font-bold text-slate-800 shrink-0 transition"
+                title="${t("editarUsuario")}"
+              >
+                ✏️ ${t("editar")}
+              </button>
+            </div>
           `;
         })
         .join("");
@@ -1773,6 +1864,50 @@
                   </form>
                 </div>
               `
+              : ""
+          }
+
+          ${
+            estado.modalEditarTrabajadorId
+              ? (() => {
+                  const empEdit = estado.empleados.find((e) => e.id === estado.modalEditarTrabajadorId);
+                  if (!empEdit) return "";
+                  return `
+                    <div class="fixed inset-0 bg-slate-900/50 flex items-center justify-center p-4 z-50">
+                      <form onsubmit="guardarEdicionTrabajador(event, '${empEdit.id}')" class="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 space-y-3">
+                        <div>
+                          <h3 class="text-lg font-bold text-slate-900">${t("editarTrabajadorTitulo")}</h3>
+                          <p class="text-xs text-slate-500 mt-0.5">${t("editarTrabajadorSub")}</p>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                          <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">${t("idUsuario")}</label>
+                            <input id="editEmpId" type="text" required value="${empEdit.id.replace(/"/g, "&quot;")}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600" />
+                          </div>
+                          <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">${t("labelPass")}</label>
+                            <input id="editEmpPass" type="text" required value="${empEdit.pass.replace(/"/g, "&quot;")}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600" />
+                          </div>
+                        </div>
+                        <div>
+                          <label class="block text-xs font-medium text-slate-600 mb-1">${t("nombreCompleto")}</label>
+                          <input id="editEmpNombre" type="text" required value="${empEdit.nombre.replace(/"/g, "&quot;")}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600" />
+                        </div>
+                        <div>
+                          <label class="block text-xs font-medium text-slate-600 mb-1">${t("puesto")}</label>
+                          <input id="editEmpPuesto" type="text" value="${(empEdit.puesto || "").replace(/"/g, "&quot;")}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600" />
+                        </div>
+                        <div class="flex items-center justify-between gap-2 pt-2">
+                          <button type="button" onclick="eliminarTrabajador('${empEdit.id}')" class="px-3.5 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold">${t("eliminarTrabajador")}</button>
+                          <div class="flex gap-2">
+                            <button type="button" onclick="cerrarModalEditarTrabajador()" class="px-4 py-2 rounded-xl border border-slate-300 text-sm hover:bg-slate-50">${t("cancelar")}</button>
+                            <button type="submit" class="px-4 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-sm font-semibold">${t("guardar")}</button>
+                          </div>
+                        </div>
+                      </form>
+                    </div>
+                  `;
+                })()
               : ""
           }
 
