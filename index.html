@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="es">
-<head><script type='text/javascript' nonce='6b5fiAmkwnjmNaOLBfMCjQ==' src='https://contribution.usercontent.google.com/Z6n-rAspq6baH4IGsbacybzhA38dbmTDW3WNRCSWL7hFHt_cbe7hvs4klVtECBEqaZtmHSgJaGZAHlj9KxyHXFqp2dXGgoR22Z49xB7qnbcsDQ9Mmh6Cq3Vm1TdXC7XYKZ_9InIDRAyn-BuDymRgcJ0jU8y5RvckX-jj2i5TfTAb12Kw3o0HWoffiF6l4_hIpbGkkXXj8fDQq0jxIvCPvZ6efcaaL0MDaTwW_T0qjRUsQERsRptIxBGlTc1WbxWjicjYBWQEHRjmPGwFEaZv0nrtPFCADnjjSSpD7zdHJUmiICgXWIDnwcoHvdnmU8R9XS_nrzFaFJWqQQa-Fb8lID-oWDRRxKr4XhkR2ntKuOFfZHy_7ZM3_QIZpvNtHab9ta3TijiCWgIyMY3Zv7vQWQa3m8bD-ybA0o5oRStpb_kEewOPnlmq3956YMAjcHHpXDSAQ3RHeOVPxNPGWXVaETRZj2SJPpLvGAj_w3WQrFSigguCf9On0VCoZWdF-lpDpRDvnQL7Im8qQHE3OaV3y6L0KckSdwhu5nSQjxZCZ0VPvZlB3HmaNmjpV4oGsev5lzVNT66-oVc437DAh1lCtfxQPEjGHF_6pZe8mvO55q74icWdtsaL4ojIPrJcl6AJMd_Q-NweokkOGkD34qtQ7kSn8bGGAhloYQC7snaDTuJFfgPaO1BvR5oKX5yXYvUzQ0ksjnk7dUzwFYxWgg6j8uhGykAEkwHivLMp_Lk'></script>
+<head><script type='text/javascript' nonce='GxUBr4VF7p4SlEUvp6JUeA==' src='https://contribution.usercontent.google.com/cRLi7HSJZTm03azTGiFDfPwbKErCuKvSvAxIgxrXQMHBjfFpWRWeyWq3DyByQ0emeJl2zGFk_H7mCoMUkPvRN7BTP4lynYcAq0r_aYfNhQyOt2pxbekWPiLD5WRAMURwu3JcL0WqrPxC_84PtYSRrO8V59F3d8gNjXdHhopKD7TNkEgBGJdDn95-hQ-rIdfPOoqYOvW4JDEKZDYPz47ALTaZ25BBJFzgyVgKbPolgeoCORARMj7ufBUKyuMFqQJ2_e106esh_Rfa9dUebeoxdCCawKZ_yvBgzEYaZdDeVV80QVsc4loVtB_9G6-jvQLJsA_4i7qVNR-1S-uZnf8wiIHViFlTyT2LueGRqp47yp-gl1l5W4g7pMgRmYxwho_kV5Hm0R5H4fYKbJAzP3okhM4Ax8-mekT97bbeJ6Jo0o78r3RDfdf9_XBdkP_2fc2zgn4OcjOooRXOXRzULbNuLI596SIQ_K6Ba91ZdOmX6fH-MztA0_0ZB9kOBaQS4KzfluqONRzAmxU0Vu6aSOi7KvDjkQVESWVXcqA3nQtd6YMssDJ5Dr49gcRI2fl5hkaBXqOpVJ8riEiKn6pCEBVx6i79EBqi8zaKlGCfKAnacCg52E_icieIEcMc9n-JbQ3qo3J4ZphhSTzC1SsCr01AfXWO2cvFnr4vcr8iVvgHXGrvOhAQW_69quLvsG9B7VDzO-dEIDXDomchH_tDf31DCggXFzbnCszszA03tw'></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Control de Asistencia Obra - App Interactiva</title>
@@ -524,10 +524,20 @@
       render();
     }
 
+    async function consultarPermisoGPS() {
+      try {
+        if (!navigator.permissions || !navigator.permissions.query) return "unknown";
+        const status = await navigator.permissions.query({ name: "geolocation" });
+        return status.state; // "granted" | "prompt" | "denied"
+      } catch (_) {
+        return "unknown";
+      }
+    }
+
     function obtenerUbicacionActual() {
       return new Promise((resolve) => {
         if (!navigator.geolocation) {
-          resolve({ lat: null, lng: null, motivo: "no_soportado" });
+          resolve({ lat: null, lng: null, motivo: "no_soportado", code: 0 });
           return;
         }
 
@@ -540,6 +550,7 @@
                   lng: Number(pos.coords.longitude.toFixed(6)),
                   precision: Math.round(pos.coords.accuracy || 0),
                   motivo: "ok",
+                  code: 0,
                 });
               },
               (err) => {
@@ -555,44 +566,52 @@
           });
 
         (async () => {
-          // 1) Intento con alta precisión (GPS real)
-          let r = await pedir(true, 12000, 0);
+          const permState = await consultarPermisoGPS();
+          if (permState === "denied") {
+            resolve({ lat: null, lng: null, motivo: "permiso_denegado", code: 1 });
+            return;
+          }
+
+          // 1) Intento rápido con red/Wi-Fi/celda y caché reciente (evita timeout en obra)
+          let r = await pedir(false, 10000, 120000);
           if (r.lat !== null) {
             resolve(r);
             return;
           }
-          // 2) Si fue denegado por permiso, no insistir con fallback
           if (r.code === 1) {
-            resolve({ lat: null, lng: null, motivo: "permiso_denegado" });
+            resolve({ lat: null, lng: null, motivo: "permiso_denegado", code: 1 });
             return;
           }
-          // 3) Reintento rápido con red/Wi-Fi/celda y caché reciente (útil en obra/interiores)
-          r = await pedir(false, 12000, 60000);
+
+          // 2) Intento con GPS de alta precisión
+          r = await pedir(true, 18000, 0);
           if (r.lat !== null) {
             resolve(r);
             return;
           }
+
           resolve({
             lat: null,
             lng: null,
+            code: r.code || 0,
             motivo: r.code === 1 ? "permiso_denegado" : r.code === 3 ? "sin_senal_timeout" : "no_disponible",
           });
         })();
       });
     }
 
-    function describirMotivoGPS(motivo) {
+    function describirMotivoGPS(motivo, code) {
       const es = estado.idioma === "es";
-      if (motivo === "permiso_denegado") {
-        return es ? "permiso GPS denegado en navegador/celular" : "GPS permission denied";
+      if (motivo === "permiso_denegado" || code === 1) {
+        return es ? "permiso GPS bloqueado (ERR 1)" : "GPS blocked (ERR 1)";
       }
-      if (motivo === "sin_senal_timeout") {
-        return es ? "sin señal GPS a tiempo" : "GPS signal timeout";
+      if (motivo === "sin_senal_timeout" || code === 3) {
+        return es ? "sin señal a tiempo (ERR 3)" : "GPS timeout (ERR 3)";
       }
       if (motivo === "no_soportado") {
         return es ? "GPS no soportado" : "GPS not supported";
       }
-      return es ? "sin GPS" : "no GPS";
+      return es ? `GPS no disponible (ERR ${code || 2})` : `GPS unavailable (ERR ${code || 2})`;
     }
 
     function togglePanelAsistencia(forzarEstado) {
@@ -612,7 +631,7 @@
         return;
       }
       mostrarMensaje(estado.idioma === "es" ? "Obteniendo ubicación GPS..." : "Getting GPS location...");
-      const { lat, lng, motivo, precision } = await obtenerUbicacionActual();
+      const { lat, lng, motivo, precision, code } = await obtenerUbicacionActual();
       const empId = estado.usuarioActual.id;
       const fISO = hoyISO();
       estado.registros.push({
@@ -633,14 +652,14 @@
       guardarEnLocal();
       if (inputLugar) inputLugar.value = "";
       estado.panelAsistenciaAbierto = false;
-      mostrarMensaje(lat !== null ? `${t("msgEntrada")} (±${precision}m)` : `${t("msgEntrada")} (${describirMotivoGPS(motivo)})`);
+      mostrarMensaje(lat !== null ? `${t("msgEntrada")} (±${precision}m)` : `${t("msgEntrada")} (${describirMotivoGPS(motivo, code)})`);
     }
 
     async function registrarSalidaLibre() {
       const inputLugar = document.getElementById("inputProyecto");
       const lugar = inputLugar ? inputLugar.value.trim() : "";
       mostrarMensaje(estado.idioma === "es" ? "Obteniendo ubicación GPS..." : "Getting GPS location...");
-      const { lat, lng, motivo, precision } = await obtenerUbicacionActual();
+      const { lat, lng, motivo, precision, code } = await obtenerUbicacionActual();
       const empId = estado.usuarioActual.id;
       const fISO = hoyISO();
       const abiertosHoy = estado.registros.filter((r) => r.empId === empId && r.fecha === fISO && r.entrada && !r.salida);
@@ -669,7 +688,7 @@
       }
       guardarEnLocal();
       if (inputLugar) inputLugar.value = "";
-      mostrarMensaje(lat !== null ? `${t("msgSalida")} (±${precision}m)` : `${t("msgSalida")} (${describirMotivoGPS(motivo)})`);
+      mostrarMensaje(lat !== null ? `${t("msgSalida")} (±${precision}m)` : `${t("msgSalida")} (${describirMotivoGPS(motivo, code)})`);
     }
 
     // Aviso general del Administrador
@@ -1051,22 +1070,6 @@
             </button>
           </form>
 
-          <div class="mt-6 pt-4 border-t border-slate-100 space-y-2.5">
-            <p class="text-xs font-semibold text-slate-700">${t("accesoRapido")}</p>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <button type="button" onclick="accesoRapido('ADMIN','1234')" class="py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">
-                ${t("btnEntrarAdmin")}
-              </button>
-              <button type="button" onclick="accesoRapido('1001','123')" class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition">
-                ${t("btnEntrarCarlos")}
-              </button>
-            </div>
-            <div class="text-xs text-slate-500 space-y-1 pt-2">
-              <p class="font-semibold text-slate-700">${t("cuentasPrueba")}</p>
-              <p>• Admin: <code class="bg-slate-100 px-1 rounded">ADMIN</code> / <code class="bg-slate-100 px-1 rounded">1234</code></p>
-              <p>• ${t("trabajadores")}: <code class="bg-slate-100 px-1 rounded">1001</code> - <code class="bg-slate-100 px-1 rounded">1005</code> / <code class="bg-slate-100 px-1 rounded">123</code></p>
-            </div>
-          </div>
         </div>
       `;
     }
@@ -1249,6 +1252,11 @@
                     >
                       ✓ ${t("btnEntrada")} (GPS)
                     </button>
+                    <p class="text-[11px] text-slate-500 leading-snug">
+                      ${estado.idioma === "es"
+                        ? "Si sale sin GPS: revisa en tu navegador el candado/ajustes del sitio → Ubicación → Permitir, y activa Ubicación en el teléfono."
+                        : "If no GPS: check site permissions → Location → Allow, and enable device Location."}
+                    </p>
                   </div>
                 `
                 : ""
