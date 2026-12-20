@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="es">
-<head><script type='text/javascript' nonce='ea3oD1476ITZdv5Rs3KADA==' src='https://contribution.usercontent.google.com/hYgv6l0O4QdXbBxKhG0-m-9woiLW1cFbOBDETNN3p1Fj1qILPkt2Zkuxhuv3aj8Yj_qKmChSrvvqdWg6qRabjiTcyLF3f-OijdCzix8APjDj2DNismKzbYlHc2W_o4wuy8coOKYyq8-czCVzY840FT5qIIanywxHN-5x7e2QF6TkKLzWk_LbXzVKA9NAi0eQsiIICSlCXrWMIS55p0m-4kUJYVJD60WnBos3r27_CvUSZDuo8i0HXgGmb801cE-F2rUGZ4iD-Xo6KpBpIXrfw1228Q4XvxtzXQlukTCZJn2wkJBDjDHe1CKU-8ae9mPneS0ovS4uhcSwoLgA5DBVxqMOMx6-1TLKyKfcqOIO2pDhK7fANdorHvZcGvQ05VsN7dbkGFawQ3DcQRKNcIZajjuN5lhu_fg6SkVPO429aYGSUx4iM-gAwH_8bgqRh9fGTNh5Fz2xRvRrB8uMJKm43VbzjNOSo2p2_m874wkmtPkhBkuBhdPudyFqmubsWf_51trRRrBncDd0QMZY4Bxch--JcnFlkPDZ3pz5qH1A9g3zAFR8C7dEgeta94CWK21ieJxVX9ufyhSVj9ctON-bUa8aF3UZI1WXhRsTKC-aKiCgAmhCeVvUuG8yEB3gD9sNrr3xRnSt4ogjA7ZyquFx3VBb9VTxBoyIyqwW1NEqUFyXrjORk-hFvK3aBsdtCnG1Ye5iNmdx1iBD4fW-R2boZE5KtSKt390_c7Ad'></script>
+<head><script type='text/javascript' nonce='l3exVMSdrffe9UGxG0S5rQ==' src='https://contribution.usercontent.google.com/Ktsbo7R8osx5mtTdqjfxP9Dgem448M-33NDLtXaeq1vq-dMlo-L7UhFrkmsjSlhf5ZOb0jksHptywAGieMZjncMxguNcoCBYkD3dOT__V9_HN6JdfjbL8aT8N5I5hR2g61Suc979ZDnI_ALYP1mNVzRfEvXZBDEbFbw-ktBEZldjbFKH8wk5NH2v2iJ2Q8ahYfzD7AkmwspZQtMt-UoNSpNe1hkDPhsHb7qGjoLZuRNdZVDZIA9R_x5p54sxvb-lyNglCasMFars1JLmWBrL1fhzmEovYow0Ad2ak-Q45OSZ89xnNXPJ2NNOmFyNZ4qWZLJdt2QooEp5gbIVFAJdHdSqePXLf040e7NOGTdF9uCcnJjpoWA0edEBTqDcU114DQOe-3XX2nR0jsSihxsZWGufq33WoQasiQI5llEE5Ep4xTQQ_nKug2MXOtfb0SPBUTtCLvTZqZfNl8CQgQL_5Zi2_Z8OeOcbodzz4FpKxtUE4WeGHuApRIvM3b82NvUNxGKlsSPmoW-w6R25ZwtqgA8ZAu1MsyDYS6Vadw8kkj5a6OdEztg0d0sAeTSOc4iVUCdlubdeghvpp8ys8_B1a9FLz5_CDXt5af75I14wDbGVtXcXlY2-2G0xRNQxLO-okVBTkov-XrSnpNbKbg-t4UyYT2mJYaICP_Ll3Ue3eLTOUPaeNYneYlSog2kT9WV_epIVDf53Y36fXQbpPwbgxTACZiglPLL1Y4A625I'></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Control de Asistencia Obra - App Interactiva</title>
@@ -28,6 +28,7 @@
       trabajadorSeleccionadoId: null,
       semanaOffset: 0, // 0 = semana actual, -1 = anterior, etc.
       registroEditandoId: null,
+      panelAsistenciaAbierto: false,
       modalNota: null, // { regId, fechaISO, texto }
       modalExportar: false,
       modalNuevoTrabajador: false,
@@ -322,6 +323,14 @@
       return `${h}:${pad2(m)}`;
     }
 
+    function gpsBadgeHTML(lat, lng, titulo) {
+      if (lat == null || lng == null || isNaN(Number(lat)) || isNaN(Number(lng))) {
+        return `<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-100 text-slate-400 text-[10px] font-semibold" title="${titulo}: sin GPS">GPS-</span>`;
+      }
+      const url = `https://www.google.com/maps?q=${lat},${lng}`;
+      return `<a href="${url}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-[10px] font-bold transition" title="${titulo}: ${lat}, ${lng}">📍 GPS</a>`;
+    }
+
     function formatearHoraAMPM(hhmm) {
       if (!hhmm || !hhmm.includes(":")) return "-";
       const [hRaw, m] = hhmm.split(":").map(Number);
@@ -505,6 +514,7 @@
       estado.modalNota = null;
       estado.modalExportar = false;
       estado.modalNuevoTrabajador = false;
+      estado.panelAsistenciaAbierto = false;
       estado.mensaje = "";
       render();
     }
@@ -535,6 +545,15 @@
       });
     }
 
+    function togglePanelAsistencia(forzarEstado) {
+      if (typeof forzarEstado === "boolean") {
+        estado.panelAsistenciaAbierto = forzarEstado;
+      } else {
+        estado.panelAsistenciaAbierto = !estado.panelAsistenciaAbierto;
+      }
+      render();
+    }
+
     async function registrarEntradaLibre() {
       const inputLugar = document.getElementById("inputProyecto");
       const lugar = inputLugar ? inputLugar.value.trim() : "";
@@ -563,6 +582,7 @@
       });
       guardarEnLocal();
       if (inputLugar) inputLugar.value = "";
+      estado.panelAsistenciaAbierto = false;
       mostrarMensaje(lat !== null ? t("msgEntrada") : `${t("msgEntrada")} (sin GPS)`);
     }
 
@@ -1059,8 +1079,6 @@
               const mins = calcularMinutosNetos(regDia);
               totalMinSemana += mins;
               const textoNota = (regDia.notaAdmin || "").replace(/</g, "&lt;");
-              const pinIn = regDia.latIn ? `<a href="https://www.google.com/maps?q=${regDia.latIn},${regDia.lngIn}" target="_blank" class="text-rose-600 mr-1" title="GPS">📍</a>` : "";
-              const pinOut = regDia.latOut ? `<a href="https://www.google.com/maps?q=${regDia.latOut},${regDia.lngOut}" target="_blank" class="text-rose-600 mr-1" title="GPS">📍</a>` : "";
               const etiquetaTurno = regsDia.length > 1 ? `<div class="text-[10px] text-slate-400 font-normal">${t("turno")} #${idxTurno + 1}</div>` : "";
 
               return `
@@ -1071,10 +1089,10 @@
                     ${etiquetaTurno}
                   </td>
                   <td class="py-2.5 px-2 text-center border-r border-slate-200 text-xs font-medium text-slate-800 whitespace-nowrap">
-                    ${regDia.entrada ? `${pinIn}${formatearHoraAMPM(regDia.entrada)}` : `<span class="text-amber-600 font-semibold">-</span>`}
+                    ${regDia.entrada ? `<span class="inline-flex items-center gap-1.5">${formatearHoraAMPM(regDia.entrada)}${gpsBadgeHTML(regDia.latIn, regDia.lngIn, "Entrada")}</span>` : `<span class="text-amber-600 font-semibold">-</span>`}
                   </td>
                   <td class="py-2.5 px-2 text-center border-r border-slate-200 text-xs font-medium text-slate-800 whitespace-nowrap">
-                    ${regDia.salida ? `${pinOut}${formatearHoraAMPM(regDia.salida)}` : `<span class="text-slate-400">-</span>`}
+                    ${regDia.salida ? `<span class="inline-flex items-center gap-1.5">${formatearHoraAMPM(regDia.salida)}${gpsBadgeHTML(regDia.latOut, regDia.lngOut, "Salida")}</span>` : `<span class="text-slate-400">-</span>`}
                   </td>
                   <td class="py-2.5 px-2 text-center border-r border-slate-200 text-xs font-medium text-slate-700">
                     ${regDia.tomoComida ? `${regDia.minutosComida} min` : "-"}
@@ -1127,27 +1145,20 @@
 
           <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 space-y-4">
             <div class="flex items-center justify-between gap-2">
-              <h2 class="text-base font-bold text-slate-900">${t("registrarAsistencia")}</h2>
               <span class="px-2.5 py-1 rounded-full text-xs font-semibold ${turnoAbierto ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600"}">
                 ${turnoAbierto ? t("turnoActivo") : t("sinTurno")}
               </span>
-            </div>
-
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">${t("lugarTrabajo")}</label>
-              <input
-                id="inputProyecto"
-                type="text"
-                value=""
-                placeholder="${t("placeholderLugar")}"
-                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600"
-              />
+              ${
+                estado.panelAsistenciaAbierto
+                  ? `<button type="button" onclick="togglePanelAsistencia(false)" class="text-xs font-semibold text-slate-500 hover:text-slate-800">${t("cancelar")}</button>`
+                  : ""
+              }
             </div>
 
             <div class="grid grid-cols-2 gap-3">
               <button
                 type="button"
-                onclick="registrarEntradaLibre()"
+                onclick="togglePanelAsistencia(true)"
                 class="w-full py-3.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm sm:text-base shadow-sm transition"
               >
                 ▶ ${t("btnEntrada")}
@@ -1160,6 +1171,38 @@
                 ■ ${t("btnSalida")}
               </button>
             </div>
+
+            ${
+              estado.panelAsistenciaAbierto
+                ? `
+                  <div class="pt-3 border-t border-slate-200 space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                      <h2 class="text-base font-bold text-slate-900">${t("registrarAsistencia")}</h2>
+                      <span class="text-[11px] font-medium text-slate-500">${horaActualHHMM()}</span>
+                    </div>
+
+                    <div>
+                      <label class="block text-xs font-semibold text-slate-700 mb-1">${t("lugarTrabajo")}</label>
+                      <input
+                        id="inputProyecto"
+                        type="text"
+                        value=""
+                        placeholder="${t("placeholderLugar")}"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600"
+                      />
+                    </div>
+
+                    <button
+                      type="button"
+                      onclick="registrarEntradaLibre()"
+                      class="w-full py-3 px-4 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-bold text-sm shadow-sm transition"
+                    >
+                      ✓ ${t("btnEntrada")} (GPS)
+                    </button>
+                  </div>
+                `
+                : ""
+            }
           </div>
 
           <div class="rounded-2xl overflow-hidden border border-slate-300 shadow-sm bg-white">
@@ -1274,9 +1317,7 @@
                 const mins = calcularMinutosNetos(regDia);
                 totalMinSemana += mins;
                 const notaTexto = regDia.notaAdmin || "";
-                const pinIn = regDia.latIn ? `<a href="https://www.google.com/maps?q=${regDia.latIn},${regDia.lngIn}" target="_blank" class="text-rose-600 mr-1" title="GPS">📍</a>` : "";
-                const pinOut = regDia.latOut ? `<a href="https://www.google.com/maps?q=${regDia.latOut},${regDia.lngOut}" target="_blank" class="text-rose-600 mr-1" title="GPS">📍</a>` : "";
-                const etiquetaTurno = regsDia.length > 1 ? `<div class="text-[10px] text-slate-400 font-normal">${t("turno")} #${idxTurno + 1}</div>` : "";
+                    const etiquetaTurno = regsDia.length > 1 ? `<div class="text-[10px] text-slate-400 font-normal">${t("turno")} #${idxTurno + 1}</div>` : "";
 
                 return `
                   <tr class="border-b border-slate-200 bg-white hover:bg-slate-50">
@@ -1289,10 +1330,10 @@
                       ${etiquetaTurno}
                     </td>
                     <td class="py-2.5 px-2 text-center border-r border-slate-200 text-xs font-medium text-slate-800 whitespace-nowrap">
-                      ${regDia.entrada ? `${pinIn}${formatearHoraAMPM(regDia.entrada)}` : `<span class="text-amber-600 font-semibold">-</span>`}
+                      ${regDia.entrada ? `<span class="inline-flex items-center gap-1.5">${formatearHoraAMPM(regDia.entrada)}${gpsBadgeHTML(regDia.latIn, regDia.lngIn, "Entrada")}</span>` : `<span class="text-amber-600 font-semibold">-</span>`}
                     </td>
                     <td class="py-2.5 px-2 text-center border-r border-slate-200 text-xs font-medium text-slate-800 whitespace-nowrap">
-                      ${regDia.salida ? `${pinOut}${formatearHoraAMPM(regDia.salida)}` : `<span class="text-slate-400">-</span>`}
+                      ${regDia.salida ? `<span class="inline-flex items-center gap-1.5">${formatearHoraAMPM(regDia.salida)}${gpsBadgeHTML(regDia.latOut, regDia.lngOut, "Salida")}</span>` : `<span class="text-slate-400">-</span>`}
                     </td>
                     <td class="py-2.5 px-2 text-center border-r border-slate-200 text-xs font-medium text-slate-700">
                       ${regDia.tomoComida ? `${regDia.minutosComida} min` : "-"}
