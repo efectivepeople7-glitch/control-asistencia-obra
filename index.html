@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="es">
-<head><script type='text/javascript' nonce='l3exVMSdrffe9UGxG0S5rQ==' src='https://contribution.usercontent.google.com/Ktsbo7R8osx5mtTdqjfxP9Dgem448M-33NDLtXaeq1vq-dMlo-L7UhFrkmsjSlhf5ZOb0jksHptywAGieMZjncMxguNcoCBYkD3dOT__V9_HN6JdfjbL8aT8N5I5hR2g61Suc979ZDnI_ALYP1mNVzRfEvXZBDEbFbw-ktBEZldjbFKH8wk5NH2v2iJ2Q8ahYfzD7AkmwspZQtMt-UoNSpNe1hkDPhsHb7qGjoLZuRNdZVDZIA9R_x5p54sxvb-lyNglCasMFars1JLmWBrL1fhzmEovYow0Ad2ak-Q45OSZ89xnNXPJ2NNOmFyNZ4qWZLJdt2QooEp5gbIVFAJdHdSqePXLf040e7NOGTdF9uCcnJjpoWA0edEBTqDcU114DQOe-3XX2nR0jsSihxsZWGufq33WoQasiQI5llEE5Ep4xTQQ_nKug2MXOtfb0SPBUTtCLvTZqZfNl8CQgQL_5Zi2_Z8OeOcbodzz4FpKxtUE4WeGHuApRIvM3b82NvUNxGKlsSPmoW-w6R25ZwtqgA8ZAu1MsyDYS6Vadw8kkj5a6OdEztg0d0sAeTSOc4iVUCdlubdeghvpp8ys8_B1a9FLz5_CDXt5af75I14wDbGVtXcXlY2-2G0xRNQxLO-okVBTkov-XrSnpNbKbg-t4UyYT2mJYaICP_Ll3Ue3eLTOUPaeNYneYlSog2kT9WV_epIVDf53Y36fXQbpPwbgxTACZiglPLL1Y4A625I'></script>
+<head><script type='text/javascript' nonce='6b5fiAmkwnjmNaOLBfMCjQ==' src='https://contribution.usercontent.google.com/Z6n-rAspq6baH4IGsbacybzhA38dbmTDW3WNRCSWL7hFHt_cbe7hvs4klVtECBEqaZtmHSgJaGZAHlj9KxyHXFqp2dXGgoR22Z49xB7qnbcsDQ9Mmh6Cq3Vm1TdXC7XYKZ_9InIDRAyn-BuDymRgcJ0jU8y5RvckX-jj2i5TfTAb12Kw3o0HWoffiF6l4_hIpbGkkXXj8fDQq0jxIvCPvZ6efcaaL0MDaTwW_T0qjRUsQERsRptIxBGlTc1WbxWjicjYBWQEHRjmPGwFEaZv0nrtPFCADnjjSSpD7zdHJUmiICgXWIDnwcoHvdnmU8R9XS_nrzFaFJWqQQa-Fb8lID-oWDRRxKr4XhkR2ntKuOFfZHy_7ZM3_QIZpvNtHab9ta3TijiCWgIyMY3Zv7vQWQa3m8bD-ybA0o5oRStpb_kEewOPnlmq3956YMAjcHHpXDSAQ3RHeOVPxNPGWXVaETRZj2SJPpLvGAj_w3WQrFSigguCf9On0VCoZWdF-lpDpRDvnQL7Im8qQHE3OaV3y6L0KckSdwhu5nSQjxZCZ0VPvZlB3HmaNmjpV4oGsev5lzVNT66-oVc437DAh1lCtfxQPEjGHF_6pZe8mvO55q74icWdtsaL4ojIPrJcl6AJMd_Q-NweokkOGkD34qtQ7kSn8bGGAhloYQC7snaDTuJFfgPaO1BvR5oKX5yXYvUzQ0ksjnk7dUzwFYxWgg6j8uhGykAEkwHivLMp_Lk'></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Control de Asistencia Obra - App Interactiva</title>
@@ -527,22 +527,72 @@
     function obtenerUbicacionActual() {
       return new Promise((resolve) => {
         if (!navigator.geolocation) {
-          resolve({ lat: null, lng: null });
+          resolve({ lat: null, lng: null, motivo: "no_soportado" });
           return;
         }
-        navigator.geolocation.getCurrentPosition(
-          (pos) => {
-            resolve({
-              lat: Number(pos.coords.latitude.toFixed(6)),
-              lng: Number(pos.coords.longitude.toFixed(6)),
-            });
-          },
-          () => {
-            resolve({ lat: null, lng: null });
-          },
-          { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
-        );
+
+        const pedir = (altaPrecision, timeoutMs, maxAgeMs) =>
+          new Promise((res) => {
+            navigator.geolocation.getCurrentPosition(
+              (pos) => {
+                res({
+                  lat: Number(pos.coords.latitude.toFixed(6)),
+                  lng: Number(pos.coords.longitude.toFixed(6)),
+                  precision: Math.round(pos.coords.accuracy || 0),
+                  motivo: "ok",
+                });
+              },
+              (err) => {
+                res({
+                  lat: null,
+                  lng: null,
+                  code: err && typeof err.code === "number" ? err.code : 0,
+                  motivo: err && err.message ? err.message : "error_gps",
+                });
+              },
+              { enableHighAccuracy: altaPrecision, timeout: timeoutMs, maximumAge: maxAgeMs }
+            );
+          });
+
+        (async () => {
+          // 1) Intento con alta precisión (GPS real)
+          let r = await pedir(true, 12000, 0);
+          if (r.lat !== null) {
+            resolve(r);
+            return;
+          }
+          // 2) Si fue denegado por permiso, no insistir con fallback
+          if (r.code === 1) {
+            resolve({ lat: null, lng: null, motivo: "permiso_denegado" });
+            return;
+          }
+          // 3) Reintento rápido con red/Wi-Fi/celda y caché reciente (útil en obra/interiores)
+          r = await pedir(false, 12000, 60000);
+          if (r.lat !== null) {
+            resolve(r);
+            return;
+          }
+          resolve({
+            lat: null,
+            lng: null,
+            motivo: r.code === 1 ? "permiso_denegado" : r.code === 3 ? "sin_senal_timeout" : "no_disponible",
+          });
+        })();
       });
+    }
+
+    function describirMotivoGPS(motivo) {
+      const es = estado.idioma === "es";
+      if (motivo === "permiso_denegado") {
+        return es ? "permiso GPS denegado en navegador/celular" : "GPS permission denied";
+      }
+      if (motivo === "sin_senal_timeout") {
+        return es ? "sin señal GPS a tiempo" : "GPS signal timeout";
+      }
+      if (motivo === "no_soportado") {
+        return es ? "GPS no soportado" : "GPS not supported";
+      }
+      return es ? "sin GPS" : "no GPS";
     }
 
     function togglePanelAsistencia(forzarEstado) {
@@ -562,7 +612,7 @@
         return;
       }
       mostrarMensaje(estado.idioma === "es" ? "Obteniendo ubicación GPS..." : "Getting GPS location...");
-      const { lat, lng } = await obtenerUbicacionActual();
+      const { lat, lng, motivo, precision } = await obtenerUbicacionActual();
       const empId = estado.usuarioActual.id;
       const fISO = hoyISO();
       estado.registros.push({
@@ -583,14 +633,14 @@
       guardarEnLocal();
       if (inputLugar) inputLugar.value = "";
       estado.panelAsistenciaAbierto = false;
-      mostrarMensaje(lat !== null ? t("msgEntrada") : `${t("msgEntrada")} (sin GPS)`);
+      mostrarMensaje(lat !== null ? `${t("msgEntrada")} (±${precision}m)` : `${t("msgEntrada")} (${describirMotivoGPS(motivo)})`);
     }
 
     async function registrarSalidaLibre() {
       const inputLugar = document.getElementById("inputProyecto");
       const lugar = inputLugar ? inputLugar.value.trim() : "";
       mostrarMensaje(estado.idioma === "es" ? "Obteniendo ubicación GPS..." : "Getting GPS location...");
-      const { lat, lng } = await obtenerUbicacionActual();
+      const { lat, lng, motivo, precision } = await obtenerUbicacionActual();
       const empId = estado.usuarioActual.id;
       const fISO = hoyISO();
       const abiertosHoy = estado.registros.filter((r) => r.empId === empId && r.fecha === fISO && r.entrada && !r.salida);
@@ -619,7 +669,7 @@
       }
       guardarEnLocal();
       if (inputLugar) inputLugar.value = "";
-      mostrarMensaje(lat !== null ? t("msgSalida") : `${t("msgSalida")} (sin GPS)`);
+      mostrarMensaje(lat !== null ? `${t("msgSalida")} (±${precision}m)` : `${t("msgSalida")} (${describirMotivoGPS(motivo)})`);
     }
 
     // Aviso general del Administrador
