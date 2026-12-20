@@ -1,0 +1,1669 @@
+<!DOCTYPE html>
+<html lang="es">
+<head><script type='text/javascript' nonce='ea3oD1476ITZdv5Rs3KADA==' src='https://contribution.usercontent.google.com/hYgv6l0O4QdXbBxKhG0-m-9woiLW1cFbOBDETNN3p1Fj1qILPkt2Zkuxhuv3aj8Yj_qKmChSrvvqdWg6qRabjiTcyLF3f-OijdCzix8APjDj2DNismKzbYlHc2W_o4wuy8coOKYyq8-czCVzY840FT5qIIanywxHN-5x7e2QF6TkKLzWk_LbXzVKA9NAi0eQsiIICSlCXrWMIS55p0m-4kUJYVJD60WnBos3r27_CvUSZDuo8i0HXgGmb801cE-F2rUGZ4iD-Xo6KpBpIXrfw1228Q4XvxtzXQlukTCZJn2wkJBDjDHe1CKU-8ae9mPneS0ovS4uhcSwoLgA5DBVxqMOMx6-1TLKyKfcqOIO2pDhK7fANdorHvZcGvQ05VsN7dbkGFawQ3DcQRKNcIZajjuN5lhu_fg6SkVPO429aYGSUx4iM-gAwH_8bgqRh9fGTNh5Fz2xRvRrB8uMJKm43VbzjNOSo2p2_m874wkmtPkhBkuBhdPudyFqmubsWf_51trRRrBncDd0QMZY4Bxch--JcnFlkPDZ3pz5qH1A9g3zAFR8C7dEgeta94CWK21ieJxVX9ufyhSVj9ctON-bUa8aF3UZI1WXhRsTKC-aKiCgAmhCeVvUuG8yEB3gD9sNrr3xRnSt4ogjA7ZyquFx3VBb9VTxBoyIyqwW1NEqUFyXrjORk-hFvK3aBsdtCnG1Ye5iNmdx1iBD4fW-R2boZE5KtSKt390_c7Ad'></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Control de Asistencia Obra - App Interactiva</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+  </style>
+</head>
+<body class="min-h-screen">
+  <div id="app" class="max-w-6xl mx-auto p-3 sm:p-6"></div>
+
+  <script>
+    // =========================================================================
+    // ESTADO GLOBAL DE LA APLICACIÓN
+    // =========================================================================
+    const estado = {
+      vista: "login", // "login" | "empleado" | "admin"
+      idioma: "es", // "es" | "en"
+      usuarioActual: null,
+      trabajadorSeleccionadoId: null,
+      semanaOffset: 0, // 0 = semana actual, -1 = anterior, etc.
+      registroEditandoId: null,
+      modalNota: null, // { regId, fechaISO, texto }
+      modalExportar: false,
+      modalNuevoTrabajador: false,
+      exportDesde: 1,
+      exportHasta: 12,
+      avisoAdmin: "Recuerden usar casco y botas de seguridad en todas las obras. Reportar cambios de lugar al marcar entrada.",
+      mensaje: "",
+      empleados: [
+        { id: "1001", pass: "123", nombre: "Carlos Méndez", puesto: "Maestro de Obra" },
+        { id: "1002", pass: "123", nombre: "Luis Ramírez", puesto: "Albañil" },
+        { id: "1003", pass: "123", nombre: "José Torres", puesto: "Electricista" },
+        { id: "1004", pass: "123", nombre: "Miguel Hernández", puesto: "Plomero" },
+        { id: "1005", pass: "123", nombre: "Pedro Morales", puesto: "Ayudante General" },
+      ],
+      registros: [],
+    };
+
+    // =========================================================================
+    // PERSISTENCIA LOCAL (localStorage)
+    // =========================================================================
+    const STORAGE_KEY = "asistencia_obra_v1";
+
+    function guardarEnLocal() {
+      try {
+        const payload = {
+          empleados: estado.empleados,
+          registros: estado.registros,
+          avisoAdmin: estado.avisoAdmin,
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      } catch (err) {
+        console.error("Error guardando en localStorage:", err);
+      }
+    }
+
+    function cargarDesdeLocal() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return false;
+        const data = JSON.parse(raw);
+        if (Array.isArray(data.empleados) && data.empleados.length > 0) {
+          estado.empleados = data.empleados;
+        }
+        if (Array.isArray(data.registros)) {
+          estado.registros = data.registros;
+        }
+        if (typeof data.avisoAdmin === "string") {
+          estado.avisoAdmin = data.avisoAdmin;
+        }
+        return true;
+      } catch (err) {
+        console.error("Error leyendo localStorage:", err);
+        return false;
+      }
+    }
+
+
+    // =========================================================================
+    // DICCIONARIO DE IDIOMAS (ESPAÑOL / INGLÉS)
+    // =========================================================================
+    const textos = {
+      es: {
+        subtituloLogin: "Acceso al sistema de horarios y asistencia",
+        labelUsuario: "Número de usuario o ADMIN",
+        placeholderUsuario: "Ej. 1001 o ADMIN",
+        labelPass: "Contraseña",
+        btnEntrar: "Entrar al sistema",
+        accesoRapido: "Acceso rápido en un clic (para probar):",
+        btnEntrarAdmin: "Entrar como ADMIN",
+        btnEntrarCarlos: "Entrar como Carlos (1001)",
+        cuentasPrueba: "Cuentas de prueba:",
+        trabajadores: "Trabajadores",
+        hola: "Hola",
+        horasAcumuladas: "Horas acumuladas",
+        cerrarSesion: "Cerrar sesión",
+        registrarAsistencia: "Registrar Asistencia",
+        turnoActivo: "Turno activo",
+        sinTurno: "Sin turno abierto",
+        lugarTrabajo: "Lugar / Proyecto donde estás trabajando",
+        placeholderLugar: "Ej. Obra Norte, Planta Baja, Casa Pelícano...",
+        btnEntrada: "Entrada",
+        btnSalida: "Salida",
+        registroSemanal: "Registro Semanal",
+        dia: "Día",
+        entrada: "Entrada",
+        salida: "Salida",
+        comida: "Comida",
+        lugar: "Lugar",
+        total: "Total",
+        accion: "Acción",
+        editar: "Editar",
+        totalSemana: "Total horas trabajadas en la semana:",
+        nota: "Nota",
+        notaPlaceholder: "Clic para agregar o editar nota de este día...",
+        notaVaciaPlaceholder: "+ Nota opcional",
+        notaDelDia: "Nota del día",
+        escribirNota: "Escribe tu nota o comentario sobre este día...",
+        cancelar: "Cancelar",
+        guardar: "Guardar",
+        panelAdmin: "Panel de Administrador",
+        panelAdminSub: "Haz clic en cualquier trabajador para ver su tarjeta semanal",
+        exportarExcel: "Exportar Excel",
+        resumenSemanalTodos: "Horas trabajadas de todos en la semana",
+        avisoAdminTitulo: "Aviso / Nota General del Administrador",
+        avisoAdminSub: "Esta nota aparece destacada en la pantalla de todos los empleados.",
+        avisoAdminPlaceholder: "Escribe aquí un aviso o instrucción para todo el equipo...",
+        btnPublicar: "Publicar / Actualizar",
+        btnBorrar: "Borrar",
+        avisoPublicado: "Aviso general publicado para todos los empleados.",
+        avisoBorrado: "Aviso general eliminado.",
+        semanaAnt: "← Semana ant.",
+        semanaSig: "Semana sig. →",
+        tocaFechaEditar: "Toca una fecha o Editar para modificar",
+        editarRegistro: "Editar registro",
+        proyectoLugar: "Proyecto / Lugar",
+        descontarComida: "Descontar comida",
+        exportarTitulo: "Exportar a Excel por Semanas",
+        exportarSub: "Elige el rango de semanas que deseas exportar (ej. 1-10, 10-11, 1-3 o 1-1).",
+        semanaDesde: "Desde semana",
+        semanaHasta: "Hasta semana",
+        descargarExcel: "Descargar Excel (.xls)",
+        msgExportado: "Archivo Excel exportado correctamente.",
+        msgRangoInvalido: "La semana inicial no puede ser mayor que la final.",
+        agregarTrabajador: "Agregar trabajador",
+        nuevoTrabajadorTitulo: "Nuevo Trabajador",
+        nuevoTrabajadorSub: "Registra un nuevo empleado para que pueda marcar entrada y salida.",
+        idUsuario: "ID / Número de usuario",
+        nombreCompleto: "Nombre completo",
+        puesto: "Puesto / Especialidad",
+        placeholderNombre: "Ej. Roberto Sánchez",
+        placeholderPuesto: "Ej. Pintor, Soldador, Ayudante...",
+        msgTrabajadorAgregado: "Trabajador agregado correctamente.",
+        msgIdExistente: "Ya existe un trabajador con ese ID.",
+        msgCamposReq: "Por favor completa el ID, nombre y contraseña.",
+        ant: "← Ant",
+        sig: "Sig →",
+        volver: "← Back",
+        diasCorto: ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"],
+        dias: "días",
+        pend: "pend.",
+        errorLogin: "Usuario o contraseña incorrectos. Prueba con ADMIN/1234 o 1001/123.",
+        msgEntrada: "Entrada registrada correctamente.",
+        msgSalida: "Salida registrada correctamente.",
+        msgLugarReq: "Por favor escribe el lugar donde estás trabajando.",
+        msgGuardado: "Registro actualizado correctamente.",
+        msgNotaGuardada: "Nota guardada correctamente.",
+        turno: "Turno",
+      },
+      en: {
+        subtituloLogin: "Time tracking and attendance system access",
+        labelUsuario: "User number or ADMIN",
+        placeholderUsuario: "e.g. 1001 or ADMIN",
+        labelPass: "Password",
+        btnEntrar: "Sign in",
+        accesoRapido: "One-click quick access (for testing):",
+        btnEntrarAdmin: "Sign in as ADMIN",
+        btnEntrarCarlos: "Sign in as Carlos (1001)",
+        cuentasPrueba: "Test accounts:",
+        trabajadores: "Workers",
+        hola: "Hello",
+        horasAcumuladas: "Total hours",
+        cerrarSesion: "Sign out",
+        registrarAsistencia: "Clock In / Out",
+        turnoActivo: "Active shift",
+        sinTurno: "No active shift",
+        lugarTrabajo: "Job site / Location",
+        placeholderLugar: "e.g. North Site, Ground Floor, Pelican House...",
+        btnEntrada: "Clock In",
+        btnSalida: "Clock Out",
+        registroSemanal: "Weekly Timecard",
+        dia: "Day",
+        entrada: "In",
+        salida: "Out",
+        comida: "Lunch",
+        lugar: "Location",
+        total: "Total",
+        accion: "Action",
+        editar: "Edit",
+        totalSemana: "Total hours worked this week:",
+        nota: "Note",
+        notaPlaceholder: "Click to add or edit note for this day...",
+        notaVaciaPlaceholder: "+ Optional note",
+        notaDelDia: "Day note",
+        escribirNota: "Write your note or comment about this day...",
+        cancelar: "Cancel",
+        guardar: "Save",
+        panelAdmin: "Admin Dashboard",
+        panelAdminSub: "Click on any worker to view their weekly timecard",
+        exportarExcel: "Export Excel",
+        resumenSemanalTodos: "Total hours worked by everyone this week",
+        avisoAdminTitulo: "Admin General Notice / Note",
+        avisoAdminSub: "This note appears highlighted on every employee's screen.",
+        avisoAdminPlaceholder: "Write a notice or instruction for the whole team...",
+        btnPublicar: "Publish / Update",
+        btnBorrar: "Clear",
+        avisoPublicado: "General notice published for all employees.",
+        avisoBorrado: "General notice cleared.",
+        semanaAnt: "← Prev week",
+        semanaSig: "Next week →",
+        tocaFechaEditar: "Tap a date or Edit to modify",
+        editarRegistro: "Edit record",
+        proyectoLugar: "Project / Location",
+        descontarComida: "Deduct lunch",
+        exportarTitulo: "Export to Excel by Weeks",
+        exportarSub: "Choose the week range to export (e.g. 1-10, 10-11, 1-3 or 1-1).",
+        semanaDesde: "From week",
+        semanaHasta: "To week",
+        descargarExcel: "Download Excel (.xls)",
+        msgExportado: "Excel file exported successfully.",
+        msgRangoInvalido: "Start week cannot be greater than end week.",
+        agregarTrabajador: "Add worker",
+        nuevoTrabajadorTitulo: "New Worker",
+        nuevoTrabajadorSub: "Register a new employee so they can clock in and out.",
+        idUsuario: "ID / User number",
+        nombreCompleto: "Full name",
+        puesto: "Position / Role",
+        placeholderNombre: "e.g. Robert Smith",
+        placeholderPuesto: "e.g. Painter, Welder, Helper...",
+        msgTrabajadorAgregado: "Worker added successfully.",
+        msgIdExistente: "A worker with that ID already exists.",
+        msgCamposReq: "Please fill in the ID, name, and password.",
+        ant: "← Prev",
+        sig: "Next →",
+        volver: "← Back",
+        diasCorto: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+        dias: "days",
+        pend: "pend.",
+        errorLogin: "Invalid user or password. Try ADMIN/1234 or 1001/123.",
+        msgEntrada: "Clock-in recorded successfully.",
+        msgSalida: "Clock-out recorded successfully.",
+        msgLugarReq: "Please enter your job site / location.",
+        msgGuardado: "Record updated successfully.",
+        msgNotaGuardada: "Note saved successfully.",
+        turno: "Shift",
+      },
+    };
+
+    function t(clave) {
+      return (textos[estado.idioma] && textos[estado.idioma][clave]) || textos.es[clave] || clave;
+    }
+
+    function cambiarIdioma() {
+      estado.idioma = estado.idioma === "es" ? "en" : "es";
+      render();
+    }
+
+    function botonIdiomaHTML() {
+      const esES = estado.idioma === "es";
+      return `
+        <button
+          type="button"
+          onclick="cambiarIdioma()"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 shadow-sm transition"
+          title="${esES ? "Switch to English" : "Cambiar a Español"}"
+        >
+          <span>${esES ? "🇺🇸 EN" : "🇪🇸 ES"}</span>
+        </button>
+      `;
+    }
+
+    // =========================================================================
+    // UTILIDADES DE FECHA Y HORA
+    // =========================================================================
+    function pad2(n) {
+      return String(n).padStart(2, "0");
+    }
+
+    function fechaISO(d) {
+      return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+    }
+
+    function hoyISO() {
+      return fechaISO(new Date());
+    }
+
+    function horaActualHHMM() {
+      const d = new Date();
+      return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+    }
+
+    function aMinutos(hhmm) {
+      if (!hhmm || !hhmm.includes(":")) return null;
+      const [h, m] = hhmm.split(":").map(Number);
+      if (isNaN(h) || isNaN(m)) return null;
+      return h * 60 + m;
+    }
+
+    function formatearMinutosHHMM(mins) {
+      if (mins == null || mins <= 0) return "0:00";
+      const h = Math.floor(mins / 60);
+      const m = mins % 60;
+      return `${h}:${pad2(m)}`;
+    }
+
+    function formatearHoraAMPM(hhmm) {
+      if (!hhmm || !hhmm.includes(":")) return "-";
+      const [hRaw, m] = hhmm.split(":").map(Number);
+      const ampm = hRaw >= 12 ? "PM" : "AM";
+      const h12 = hRaw % 12 === 0 ? 12 : hRaw % 12;
+      return `${h12}:${pad2(m)} ${ampm}`;
+    }
+
+    function calcularMinutosNetos(reg) {
+      if (!reg || !reg.entrada || !reg.salida) return 0;
+      const mIn = aMinutos(reg.entrada);
+      const mOut = aMinutos(reg.salida);
+      if (mIn === null || mOut === null || mOut <= mIn) return 0;
+      let total = mOut - mIn;
+      if (reg.tomoComida) {
+        total -= Number(reg.minutosComida || 0);
+      }
+      return Math.max(0, total);
+    }
+
+    function obtenerDiasSemana(offsetSemanas) {
+      const hoy = new Date();
+      const diaSemana = hoy.getDay(); // 0 = Dom
+      const domingo = new Date(hoy);
+      domingo.setDate(hoy.getDate() - diaSemana + offsetSemanas * 7);
+
+      const nombresDias = t("diasCorto");
+      const dias = [];
+      for (let i = 0; i < 7; i++) {
+        const d = new Date(domingo);
+        d.setDate(domingo.getDate() + i);
+        dias.push({
+          nombreDia: nombresDias[d.getDay()],
+          fechaISO: fechaISO(d),
+          fechaCorta: `${pad2(d.getMonth() + 1)}/${pad2(d.getDate())}/${d.getFullYear()}`,
+        });
+      }
+      return dias;
+    }
+
+    // =========================================================================
+    // GENERAR 2 MESES DE HISTORIAL (OCTUBRE - DICIEMBRE 2026)
+    // =========================================================================
+    function generarDatosEjemplo() {
+      const proyectos = ["Obra Norte", "Casa Pelícano", "Plaza Central", "Torre Sur"];
+      const hoy = new Date();
+      const registros = [];
+      let idSeq = 1;
+
+      for (let diasAtras = 65; diasAtras >= 1; diasAtras--) {
+        const fecha = new Date(hoy);
+        fecha.setDate(hoy.getDate() - diasAtras);
+        const dow = fecha.getDay(); // 0 = Dom
+        if (dow === 0) continue; // Domingo descanso
+
+        const fISO = fechaISO(fecha);
+
+        estado.empleados.forEach((emp, idx) => {
+          // Simular algunas faltas realistas
+          if ((emp.id === "1002" && diasAtras % 13 === 0) || (emp.id === "1004" && diasAtras % 17 === 0) || (emp.id === "1005" && dow === 6)) {
+            return;
+          }
+
+          // Simular día con múltiples turnos por cambio de lugar
+          if (emp.id === "1001" && diasAtras === 3) {
+            registros.push({
+              id: `reg_${idSeq++}`,
+              empId: emp.id,
+              fecha: fISO,
+              entrada: "07:00",
+              salida: "11:30",
+              proyecto: "Obra Norte",
+              tomoComida: false,
+              minutosComida: 0,
+              latIn: 12.1508,
+              lngIn: -68.2768,
+              latOut: 12.1508,
+              lngOut: -68.2768,
+              notaAdmin: "Cambio de obra al mediodía.",
+            });
+            registros.push({
+              id: `reg_${idSeq++}`,
+              empId: emp.id,
+              fecha: fISO,
+              entrada: "12:30",
+              salida: "17:00",
+              proyecto: "Casa Pelícano",
+              tomoComida: false,
+              minutosComida: 0,
+              latIn: 12.1520,
+              lngIn: -68.2750,
+              latOut: 12.1520,
+              lngOut: -68.2750,
+              notaAdmin: "",
+            });
+            return;
+          }
+
+          const entradaMin = 6 * 60 + 30 + ((idx * 7 + diasAtras) % 25);
+          const salidaMin = (dow === 6 ? 15 : 17) * 60 + ((idx * 5 + diasAtras) % 20);
+          const entrada = `${pad2(Math.floor(entradaMin / 60))}:${pad2(entradaMin % 60)}`;
+          const salida = `${pad2(Math.floor(salidaMin / 60))}:${pad2(salidaMin % 60)}`;
+
+          const esOlvido = emp.id === "1003" && diasAtras === 2;
+          const tomoComida = dow !== 6 || idx % 2 === 0;
+          const opcionesComida = [30, 45, 60];
+          const minutosComida = opcionesComida[(idx + diasAtras) % opcionesComida.length];
+
+          registros.push({
+            id: `reg_${idSeq++}`,
+            empId: emp.id,
+            fecha: fISO,
+            entrada: esOlvido ? "" : entrada,
+            salida: salida,
+            proyecto: proyectos[(idx + diasAtras) % proyectos.length],
+            tomoComida,
+            minutosComida,
+            latIn: 12.1508 + idx * 0.002,
+            lngIn: -68.2768 + idx * 0.002,
+            latOut: 12.1510 + idx * 0.002,
+            lngOut: -68.2770 + idx * 0.002,
+            notaAdmin: esOlvido ? "Olvidó marcar entrada en la mañana." : "",
+          });
+        });
+      }
+      estado.registros = registros;
+    }
+
+    // =========================================================================
+    // ACCIONES DE SESIÓN Y ASISTENCIA
+    // =========================================================================
+    function mostrarMensaje(texto) {
+      estado.mensaje = texto;
+      render();
+      setTimeout(() => {
+        if (estado.mensaje === texto) {
+          estado.mensaje = "";
+          render();
+        }
+      }, 4000);
+    }
+
+    function iniciarSesion(e) {
+      e.preventDefault();
+      const user = (document.getElementById("loginUser").value || "").trim().toUpperCase();
+      const pass = (document.getElementById("loginPass").value || "").trim();
+      autenticar(user, pass);
+    }
+
+    function accesoRapido(user, pass) {
+      autenticar(user, pass);
+    }
+
+    function autenticar(user, pass) {
+      if (user === "ADMIN" && pass === "1234") {
+        estado.vista = "admin";
+        estado.usuarioActual = { id: "ADMIN", nombre: "Administrador" };
+        estado.trabajadorSeleccionadoId = null;
+        estado.semanaOffset = 0;
+        estado.mensaje = "";
+        render();
+        return;
+      }
+      const emp = estado.empleados.find((em) => em.id === user && em.pass === pass);
+      if (emp) {
+        estado.vista = "empleado";
+        estado.usuarioActual = emp;
+        estado.semanaOffset = 0;
+        estado.mensaje = "";
+        render();
+        return;
+      }
+      mostrarMensaje(t("errorLogin"));
+    }
+
+    function cerrarSesion() {
+      estado.vista = "login";
+      estado.usuarioActual = null;
+      estado.trabajadorSeleccionadoId = null;
+      estado.registroEditandoId = null;
+      estado.modalNota = null;
+      estado.modalExportar = false;
+      estado.modalNuevoTrabajador = false;
+      estado.mensaje = "";
+      render();
+    }
+
+    function cambiarSemana(delta) {
+      estado.semanaOffset = Math.min(0, estado.semanaOffset + delta);
+      render();
+    }
+
+    function obtenerUbicacionActual() {
+      return new Promise((resolve) => {
+        if (!navigator.geolocation) {
+          resolve({ lat: null, lng: null });
+          return;
+        }
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            resolve({
+              lat: Number(pos.coords.latitude.toFixed(6)),
+              lng: Number(pos.coords.longitude.toFixed(6)),
+            });
+          },
+          () => {
+            resolve({ lat: null, lng: null });
+          },
+          { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
+        );
+      });
+    }
+
+    async function registrarEntradaLibre() {
+      const inputLugar = document.getElementById("inputProyecto");
+      const lugar = inputLugar ? inputLugar.value.trim() : "";
+      if (!lugar) {
+        mostrarMensaje(t("msgLugarReq"));
+        return;
+      }
+      mostrarMensaje(estado.idioma === "es" ? "Obteniendo ubicación GPS..." : "Getting GPS location...");
+      const { lat, lng } = await obtenerUbicacionActual();
+      const empId = estado.usuarioActual.id;
+      const fISO = hoyISO();
+      estado.registros.push({
+        id: `reg_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+        empId,
+        fecha: fISO,
+        entrada: horaActualHHMM(),
+        salida: "",
+        proyecto: lugar,
+        tomoComida: true,
+        minutosComida: 60,
+        latIn: lat,
+        lngIn: lng,
+        latOut: null,
+        lngOut: null,
+        notaAdmin: "",
+      });
+      guardarEnLocal();
+      if (inputLugar) inputLugar.value = "";
+      mostrarMensaje(lat !== null ? t("msgEntrada") : `${t("msgEntrada")} (sin GPS)`);
+    }
+
+    async function registrarSalidaLibre() {
+      const inputLugar = document.getElementById("inputProyecto");
+      const lugar = inputLugar ? inputLugar.value.trim() : "";
+      mostrarMensaje(estado.idioma === "es" ? "Obteniendo ubicación GPS..." : "Getting GPS location...");
+      const { lat, lng } = await obtenerUbicacionActual();
+      const empId = estado.usuarioActual.id;
+      const fISO = hoyISO();
+      const abiertosHoy = estado.registros.filter((r) => r.empId === empId && r.fecha === fISO && r.entrada && !r.salida);
+      const regAbierto = abiertosHoy.length > 0 ? abiertosHoy[abiertosHoy.length - 1] : null;
+      if (regAbierto) {
+        regAbierto.salida = horaActualHHMM();
+        if (lugar) regAbierto.proyecto = lugar;
+        regAbierto.latOut = lat;
+        regAbierto.lngOut = lng;
+      } else {
+        estado.registros.push({
+          id: `reg_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+          empId,
+          fecha: fISO,
+          entrada: "",
+          salida: horaActualHHMM(),
+          proyecto: lugar || "Sin especificar",
+          tomoComida: true,
+          minutosComida: 60,
+          latIn: null,
+          lngIn: null,
+          latOut: lat,
+          lngOut: lng,
+          notaAdmin: "",
+        });
+      }
+      guardarEnLocal();
+      if (inputLugar) inputLugar.value = "";
+      mostrarMensaje(lat !== null ? t("msgSalida") : `${t("msgSalida")} (sin GPS)`);
+    }
+
+    // Aviso general del Administrador
+    function guardarAvisoAdmin(e) {
+      e.preventDefault();
+      const texto = (document.getElementById("inputAvisoAdmin").value || "").trim();
+      estado.avisoAdmin = texto;
+      guardarEnLocal();
+      mostrarMensaje(texto ? t("avisoPublicado") : t("avisoBorrado"));
+    }
+
+    function borrarAvisoAdmin() {
+      estado.avisoAdmin = "";
+      guardarEnLocal();
+      mostrarMensaje(t("avisoBorrado"));
+    }
+
+    // Modal de nota (Empleado)
+    function abrirModalNota(regId, fecha) {
+      let texto = "";
+      if (regId) {
+        const reg = estado.registros.find((r) => r.id === regId);
+        if (reg) texto = reg.notaAdmin || "";
+      }
+      estado.modalNota = { regId, fechaISO: fecha, texto };
+      render();
+    }
+
+    function cerrarModalNota() {
+      estado.modalNota = null;
+      render();
+    }
+
+    function guardarModalNota(e) {
+      e.preventDefault();
+      const texto = (document.getElementById("inputModalNota").value || "").trim();
+      const { regId, fechaISO: fISO } = estado.modalNota;
+      if (regId) {
+        const reg = estado.registros.find((r) => r.id === regId);
+        if (reg) reg.notaAdmin = texto;
+      } else {
+        estado.registros.push({
+          id: `reg_${Date.now()}`,
+          empId: estado.usuarioActual.id,
+          fecha: fISO,
+          entrada: "",
+          salida: "",
+          proyecto: "",
+          tomoComida: true,
+          minutosComida: 60,
+          latIn: null,
+          lngIn: null,
+          latOut: null,
+          lngOut: null,
+          notaAdmin: texto,
+        });
+      }
+      estado.modalNota = null;
+      guardarEnLocal();
+      mostrarMensaje(t("msgNotaGuardada"));
+    }
+
+    // Acciones Administrador
+    function toggleComida(regId) {
+      const reg = estado.registros.find((r) => r.id === regId);
+      if (!reg) return;
+      reg.tomoComida = !reg.tomoComida;
+      guardarEnLocal();
+      render();
+    }
+
+    function crearYEditarDia(empId, fISO) {
+      let reg = estado.registros.find((r) => r.empId === empId && r.fecha === fISO);
+      if (!reg) {
+        reg = {
+          id: `reg_${Date.now()}`,
+          empId,
+          fecha: fISO,
+          entrada: "07:00",
+          salida: "16:00",
+          proyecto: "Obra Norte",
+          tomoComida: true,
+          minutosComida: 60,
+          latIn: 12.1508,
+          lngIn: -68.2768,
+          latOut: 12.1510,
+          lngOut: -68.2770,
+          notaAdmin: "",
+        };
+        estado.registros.push(reg);
+      }
+      estado.registroEditandoId = reg.id;
+      render();
+    }
+
+    function guardarEdicionRegistro(e, regId) {
+      e.preventDefault();
+      const reg = estado.registros.find((r) => r.id === regId);
+      if (!reg) return;
+      reg.entrada = document.getElementById("editEntrada").value || "";
+      reg.salida = document.getElementById("editSalida").value || "";
+      reg.proyecto = document.getElementById("editProyecto").value || "";
+      reg.tomoComida = document.getElementById("editComida").checked;
+      reg.minutosComida = Number(document.getElementById("editMinsComida").value || 0);
+      reg.notaAdmin = document.getElementById("editNota").value || "";
+      estado.registroEditandoId = null;
+      guardarEnLocal();
+      mostrarMensaje(t("msgGuardado"));
+    }
+
+    function obtenerListaSemanas(totalSemanas = 12) {
+      const lista = [];
+      for (let i = 1; i <= totalSemanas; i++) {
+        const offset = -(totalSemanas - i);
+        const dias = obtenerDiasSemana(offset);
+        lista.push({
+          numero: i,
+          inicioISO: dias[0].fechaISO,
+          finISO: dias[6].fechaISO,
+          etiqueta: `${dias[0].fechaCorta} - ${dias[6].fechaCorta}`,
+        });
+      }
+      return lista;
+    }
+
+    function abrirModalExportar() {
+      estado.modalExportar = true;
+      render();
+    }
+
+    function cerrarModalExportar() {
+      estado.modalExportar = false;
+      render();
+    }
+
+    function abrirModalNuevoTrabajador() {
+      estado.modalNuevoTrabajador = true;
+      render();
+    }
+
+    function cerrarModalNuevoTrabajador() {
+      estado.modalNuevoTrabajador = false;
+      render();
+    }
+
+    function sugerirSiguienteId() {
+      const nums = estado.empleados
+        .map((e) => parseInt(e.id, 10))
+        .filter((n) => !isNaN(n));
+      const maxId = nums.length > 0 ? Math.max(...nums) : 1000;
+      return String(maxId + 1);
+    }
+
+    function guardarNuevoTrabajador(e) {
+      e.preventDefault();
+      const id = (document.getElementById("nuevoEmpId").value || "").trim().toUpperCase();
+      const nombre = (document.getElementById("nuevoEmpNombre").value || "").trim();
+      const puesto = (document.getElementById("nuevoEmpPuesto").value || "").trim() || (estado.idioma === "es" ? "Ayudante General" : "General Worker");
+      const pass = (document.getElementById("nuevoEmpPass").value || "").trim();
+
+      if (!id || !nombre || !pass) {
+        mostrarMensaje(t("msgCamposReq"));
+        return;
+      }
+      if (id === "ADMIN" || estado.empleados.some((emp) => emp.id.toUpperCase() === id)) {
+        mostrarMensaje(t("msgIdExistente"));
+        return;
+      }
+
+      estado.empleados.push({ id, pass, nombre, puesto });
+      estado.modalNuevoTrabajador = false;
+      guardarEnLocal();
+      mostrarMensaje(`${t("msgTrabajadorAgregado")} (${nombre} - ID: ${id})`);
+    }
+
+    function confirmarExportarExcel(e) {
+      e.preventDefault();
+      const desde = Number(document.getElementById("exportDesde").value);
+      const hasta = Number(document.getElementById("exportHasta").value);
+      if (desde > hasta) {
+        mostrarMensaje(t("msgRangoInvalido"));
+        return;
+      }
+      const semanas = obtenerListaSemanas(12);
+      const semInicio = semanas.find((s) => s.numero === desde);
+      const semFin = semanas.find((s) => s.numero === hasta);
+      const fechaInicio = semInicio.inicioISO;
+      const fechaFin = semFin.finISO;
+
+      let totalMinutosGeneral = 0;
+      let bloquesSemanasHTML = "";
+
+      for (let num = desde; num <= hasta; num++) {
+        const sem = semanas.find((s) => s.numero === num);
+        const offsetSem = -(12 - num);
+        const diasSem = obtenerDiasSemana(offsetSem);
+
+        let totalMinSemana = 0;
+
+        const encabezadosDiasHTML = diasSem
+          .map(
+            (d) => `
+              <th style="border:1px solid #93c5fd; padding:6px; text-align:center; min-width:85px;">
+                ${d.nombreDia}<br/><span style="font-weight:normal; font-size:10px;">${d.fechaCorta.slice(0, 5)}</span>
+              </th>
+            `
+          )
+          .join("");
+
+        const filasEmpleadosHTML = estado.empleados
+          .map((emp, idx) => {
+            let totalMinEmp = 0;
+            const notasEmp = [];
+
+            const celdasDiasHTML = diasSem
+              .map((d) => {
+                const regsDia = estado.registros.filter((r) => r.empId === emp.id && r.fecha === d.fechaISO);
+                if (regsDia.length === 0) {
+                  return `<td style="border:1px solid #cbd5e1; padding:6px; text-align:center; color:#94a3b8;">-</td>`;
+                }
+                let minsDia = 0;
+                const rangos = [];
+                regsDia.forEach((reg) => {
+                  minsDia += calcularMinutosNetos(reg);
+                  if (reg.notaAdmin && reg.notaAdmin.trim()) {
+                    notasEmp.push(`${d.nombreDia}: ${reg.notaAdmin.trim()}`);
+                  }
+                  if (reg.entrada || reg.salida) {
+                    rangos.push(`${reg.entrada ? formatearHoraAMPM(reg.entrada) : "-"} - ${reg.salida ? formatearHoraAMPM(reg.salida) : "-"}`);
+                  }
+                });
+                totalMinEmp += minsDia;
+                totalMinSemana += minsDia;
+                totalMinutosGeneral += minsDia;
+
+                const horasTxt = minsDia > 0 ? formatearMinutosHHMM(minsDia) : "-";
+                const rangoTxt = rangos.length
+                  ? `<div style="font-size:9px; color:#64748b;">${rangos.join("<br/>")}</div>`
+                  : "";
+
+                return `
+                  <td style="border:1px solid #cbd5e1; padding:5px; text-align:center; color:#0f172a;">
+                    <div style="font-weight:bold; color:#1d4ed8;">${horasTxt}</div>
+                    ${rangoTxt}
+                  </td>
+                `;
+              })
+              .join("");
+
+            const bgFila = idx % 2 === 0 ? "#ffffff" : "#f0f7ff";
+            const notasHTML = notasEmp.length
+              ? notasEmp.join(" | ").replace(/</g, "&lt;")
+              : `<span style="color:#94a3b8;">-</span>`;
+
+            return `
+              <tr style="background-color:${bgFila};">
+                <td style="border:1px solid #cbd5e1; padding:6px; text-align:center; color:#334155;">${emp.id}</td>
+                <td style="border:1px solid #cbd5e1; padding:6px; font-weight:bold; color:#0f172a; white-space:nowrap;">${emp.nombre}</td>
+                ${celdasDiasHTML}
+                <td style="border:1px solid #cbd5e1; padding:6px; text-align:center; font-weight:bold; color:#1e40af; background-color:#eff6ff;">
+                  ${formatearMinutosHHMM(totalMinEmp)}
+                  <div style="font-size:9px; color:#475569;">(${(totalMinEmp / 60).toFixed(2)}h)</div>
+                </td>
+                <td style="border:1px solid #cbd5e1; padding:6px; color:#334155; font-size:10px; min-width:180px;">${notasHTML}</td>
+              </tr>
+            `;
+          })
+          .join("");
+
+        bloquesSemanasHTML += `
+          <tr><td colspan="11" style="height:12px; border:none;"></td></tr>
+          <tr>
+            <td colspan="11" style="background-color:#2563eb; color:#ffffff; font-size:13px; font-weight:bold; padding:8px 10px; border:1px solid #1d4ed8;">
+              SEMANA #${sem.numero} &nbsp;&mdash;&nbsp; ${sem.etiqueta} (${sem.inicioISO} al ${sem.finISO})
+            </td>
+          </tr>
+          <tr style="background-color:#bfdbfe; color:#1e3a8a; font-weight:bold;">
+            <th style="border:1px solid #93c5fd; padding:7px; text-align:center;">ID</th>
+            <th style="border:1px solid #93c5fd; padding:7px; text-align:left;">Trabajador</th>
+            ${encabezadosDiasHTML}
+            <th style="border:1px solid #93c5fd; padding:7px; text-align:center;">Total Semana</th>
+            <th style="border:1px solid #93c5fd; padding:7px; text-align:left;">Notas de la Semana</th>
+          </tr>
+          ${filasEmpleadosHTML}
+          <tr style="background-color:#dbeafe; font-weight:bold;">
+            <td colspan="9" style="border:1px solid #93c5fd; padding:7px; text-align:right; color:#1e3a8a;">
+              Total Horas Semana #${sem.numero}:
+            </td>
+            <td style="border:1px solid #93c5fd; padding:7px; text-align:center; color:#1e40af; font-size:12px;">
+              ${formatearMinutosHHMM(totalMinSemana)} (${(totalMinSemana / 60).toFixed(2)} hrs)
+            </td>
+            <td style="border:1px solid #93c5fd; padding:7px;"></td>
+          </tr>
+        `;
+      }
+
+      const excelHTML = `
+        <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+        <head>
+          <meta charset="UTF-8" />
+          <style>
+            table { border-collapse: collapse; font-family: Arial, sans-serif; font-size: 11px; }
+          </style>
+        </head>
+        <body>
+          <table>
+            <tr>
+              <td colspan="11" style="background-color:#1e3a8a; color:#ffffff; font-size:17px; font-weight:bold; padding:14px; text-align:center; border:1px solid #1e3a8a;">
+                Control de Asistencia Obra &mdash; Reporte Semanal Horizontal
+              </td>
+            </tr>
+            <tr>
+              <td colspan="11" style="background-color:#dbeafe; color:#1e3a8a; font-size:12px; font-weight:bold; padding:8px; text-align:center; border:1px solid #93c5fd;">
+                Semanas #${desde} a #${hasta} &nbsp;|&nbsp; Del ${fechaInicio} al ${fechaFin}
+              </td>
+            </tr>
+            ${bloquesSemanasHTML}
+            <tr><td colspan="11" style="height:12px; border:none;"></td></tr>
+            <tr style="background-color:#1e3a8a; font-weight:bold;">
+              <td colspan="9" style="border:1px solid #1e3a8a; padding:10px; text-align:right; color:#ffffff; font-size:12px;">
+                TOTAL GENERAL DEL PERIODO (Semanas #${desde} - #${hasta}):
+              </td>
+              <td style="border:1px solid #1e3a8a; padding:10px; text-align:center; color:#fde68a; font-size:13px;">
+                ${formatearMinutosHHMM(totalMinutosGeneral)} (${(totalMinutosGeneral / 60).toFixed(2)} hrs)
+              </td>
+              <td style="border:1px solid #1e3a8a; padding:10px;"></td>
+            </tr>
+          </table>
+        </body>
+        </html>
+      `;
+
+      const blob = new Blob(["\ufeff", excelHTML], { type: "application/vnd.ms-excel;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `asistencia_sem_${desde}_a_${hasta}.xls`;
+      a.click();
+      URL.revokeObjectURL(url);
+
+      estado.exportDesde = desde;
+      estado.exportHasta = hasta;
+      estado.modalExportar = false;
+      mostrarMensaje(`${t("msgExportado")} (${desde}-${hasta})`);
+    }
+
+    // =========================================================================
+    // VISTAS HTML
+    // =========================================================================
+    function renderLogin() {
+      return `
+        <div class="max-w-md mx-auto mt-6 sm:mt-10 bg-white rounded-2xl shadow-lg border border-slate-200 p-6">
+          <div class="flex items-center justify-between gap-3 mb-5">
+            <div class="flex items-center gap-3">
+              <div class="w-11 h-11 rounded-xl bg-blue-900 text-white flex items-center justify-center font-bold text-lg shadow-sm">CA</div>
+              <div>
+                <h1 class="text-xl font-bold text-slate-900">Control de Asistencia Obra</h1>
+                <p class="text-xs text-slate-500">${t("subtituloLogin")}</p>
+              </div>
+            </div>
+            ${botonIdiomaHTML()}
+          </div>
+
+          ${estado.mensaje ? `<div class="mb-4 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-sm">${estado.mensaje}</div>` : ""}
+
+          <form onsubmit="iniciarSesion(event)" class="space-y-4">
+            <div>
+              <label class="block text-sm font-medium text-slate-700 mb-1">${t("labelUsuario")}</label>
+              <input id="loginUser" type="text" required placeholder="${t("placeholderUsuario")}"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-600" />
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-slate-700 mb-1">${t("labelPass")}</label>
+              <input id="loginPass" type="password" required placeholder="${t("labelPass")}"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-600" />
+            </div>
+            <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-semibold transition">
+              ${t("btnEntrar")}
+            </button>
+          </form>
+
+          <div class="mt-6 pt-4 border-t border-slate-100 space-y-2.5">
+            <p class="text-xs font-semibold text-slate-700">${t("accesoRapido")}</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button type="button" onclick="accesoRapido('ADMIN','1234')" class="py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">
+                ${t("btnEntrarAdmin")}
+              </button>
+              <button type="button" onclick="accesoRapido('1001','123')" class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition">
+                ${t("btnEntrarCarlos")}
+              </button>
+            </div>
+            <div class="text-xs text-slate-500 space-y-1 pt-2">
+              <p class="font-semibold text-slate-700">${t("cuentasPrueba")}</p>
+              <p>• Admin: <code class="bg-slate-100 px-1 rounded">ADMIN</code> / <code class="bg-slate-100 px-1 rounded">1234</code></p>
+              <p>• ${t("trabajadores")}: <code class="bg-slate-100 px-1 rounded">1001</code> - <code class="bg-slate-100 px-1 rounded">1005</code> / <code class="bg-slate-100 px-1 rounded">123</code></p>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderEmpleado() {
+      const empId = estado.usuarioActual.id;
+      const regsEmp = estado.registros.filter((r) => r.empId === empId);
+      const totalMinAll = regsEmp.reduce((acc, r) => acc + calcularMinutosNetos(r), 0);
+      const totalHoras = (totalMinAll / 60).toFixed(2);
+      const turnoAbierto = regsEmp.find((r) => r.fecha === hoyISO() && r.entrada && !r.salida);
+
+      const diasSemana = obtenerDiasSemana(estado.semanaOffset);
+      let totalMinSemana = 0;
+      const mapUrl = `https://www.google.com/maps?q=12.1508,-68.2768`;
+
+      const avisoBannerHTML = estado.avisoAdmin
+        ? `
+          <div class="bg-blue-900 text-white rounded-2xl p-4 shadow-sm border border-blue-800 flex items-start gap-3">
+            <div class="text-xl leading-none shrink-0">📢</div>
+            <div class="min-w-0">
+              <div class="text-[11px] font-bold uppercase tracking-wider text-blue-200">${t("avisoAdminTitulo")}</div>
+              <p class="text-sm font-medium mt-0.5 break-words">${estado.avisoAdmin.replace(/</g, "&lt;")}</p>
+            </div>
+          </div>
+        `
+        : "";
+
+      const filasSemana = diasSemana
+        .map((dia) => {
+          const regsDia = regsEmp.filter((r) => r.fecha === dia.fechaISO);
+          if (regsDia.length === 0) {
+            return `
+              <tr class="border-b border-slate-200 bg-white">
+                <td class="py-2.5 px-2 text-center border-r border-slate-200 font-semibold text-blue-700 text-xs">
+                  <div>${dia.nombreDia}</div>
+                  <div>${dia.fechaCorta}</div>
+                </td>
+                <td class="py-2.5 px-2 text-center border-r border-slate-200 text-slate-400">-</td>
+                <td class="py-2.5 px-2 text-center border-r border-slate-200 text-slate-400">-</td>
+                <td class="py-2.5 px-2 text-center border-r border-slate-200 text-slate-400">-</td>
+                <td class="py-2.5 px-2 text-center border-r border-slate-200 text-slate-400">-</td>
+                <td class="py-2.5 px-2 text-center text-slate-400">-</td>
+              </tr>
+              <tr class="border-b border-slate-300 bg-slate-50/70">
+                <td colspan="6" class="px-3 py-1.5">
+                  <button
+                    type="button"
+                    onclick="abrirModalNota('', '${dia.fechaISO}')"
+                    class="w-full text-left px-2.5 py-1.5 rounded-lg border border-dashed border-slate-300 bg-white hover:bg-blue-50 hover:border-blue-300 text-[11px] text-slate-500 transition"
+                  >
+                    ${t("notaVaciaPlaceholder")}
+                  </button>
+                </td>
+              </tr>
+            `;
+          }
+
+          return regsDia
+            .map((regDia, idxTurno) => {
+              const mins = calcularMinutosNetos(regDia);
+              totalMinSemana += mins;
+              const textoNota = (regDia.notaAdmin || "").replace(/</g, "&lt;");
+              const pinIn = regDia.latIn ? `<a href="https://www.google.com/maps?q=${regDia.latIn},${regDia.lngIn}" target="_blank" class="text-rose-600 mr-1" title="GPS">📍</a>` : "";
+              const pinOut = regDia.latOut ? `<a href="https://www.google.com/maps?q=${regDia.latOut},${regDia.lngOut}" target="_blank" class="text-rose-600 mr-1" title="GPS">📍</a>` : "";
+              const etiquetaTurno = regsDia.length > 1 ? `<div class="text-[10px] text-slate-400 font-normal">${t("turno")} #${idxTurno + 1}</div>` : "";
+
+              return `
+                <tr class="border-b border-slate-200 bg-white hover:bg-slate-50">
+                  <td class="py-2.5 px-2 text-center border-r border-slate-200 font-semibold text-blue-700 text-xs">
+                    <div>${dia.nombreDia}</div>
+                    <div>${dia.fechaCorta}</div>
+                    ${etiquetaTurno}
+                  </td>
+                  <td class="py-2.5 px-2 text-center border-r border-slate-200 text-xs font-medium text-slate-800 whitespace-nowrap">
+                    ${regDia.entrada ? `${pinIn}${formatearHoraAMPM(regDia.entrada)}` : `<span class="text-amber-600 font-semibold">-</span>`}
+                  </td>
+                  <td class="py-2.5 px-2 text-center border-r border-slate-200 text-xs font-medium text-slate-800 whitespace-nowrap">
+                    ${regDia.salida ? `${pinOut}${formatearHoraAMPM(regDia.salida)}` : `<span class="text-slate-400">-</span>`}
+                  </td>
+                  <td class="py-2.5 px-2 text-center border-r border-slate-200 text-xs font-medium text-slate-700">
+                    ${regDia.tomoComida ? `${regDia.minutosComida} min` : "-"}
+                  </td>
+                  <td class="py-2.5 px-2 text-center border-r border-slate-200 text-xs font-medium text-slate-700">
+                    ${regDia.proyecto ? regDia.proyecto.replace(/</g, "&lt;") : `<span class="text-slate-400">-</span>`}
+                  </td>
+                  <td class="py-2.5 px-2 text-center text-xs font-bold text-slate-900">
+                    ${mins > 0 ? formatearMinutosHHMM(mins) : "-"}
+                  </td>
+                </tr>
+                <tr class="border-b border-slate-300 bg-slate-50/70">
+                  <td colspan="6" class="px-3 py-1.5">
+                    <button
+                      type="button"
+                      onclick="abrirModalNota('${regDia.id}', '${dia.fechaISO}')"
+                      class="w-full flex items-center gap-2 text-left px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-blue-50 hover:border-blue-300 transition"
+                    >
+                      <span class="text-[10px] font-semibold text-slate-500 shrink-0">${t("nota")}:</span>
+                      <span class="text-[11px] ${textoNota ? "text-slate-700" : "text-slate-400"} truncate">
+                        ${textoNota || t("notaPlaceholder")}
+                      </span>
+                    </button>
+                  </td>
+                </tr>
+              `;
+            })
+            .join("");
+        })
+        .join("");
+
+      return `
+        <div class="space-y-4">
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h1 class="text-lg sm:text-xl font-bold text-slate-900">${t("hola")}, ${estado.usuarioActual.nombre}</h1>
+              <p class="text-xs text-slate-500">ID: ${empId} • ${estado.usuarioActual.puesto} • ${t("horasAcumuladas")}: <strong>${totalHoras}h</strong></p>
+            </div>
+            <div class="flex items-center gap-2">
+              ${botonIdiomaHTML()}
+              <button onclick="cerrarSesion()" class="px-3.5 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 text-sm font-medium">
+                ${t("cerrarSesion")}
+              </button>
+            </div>
+          </div>
+
+          ${avisoBannerHTML}
+
+          ${estado.mensaje ? `<div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm">${estado.mensaje}</div>` : ""}
+
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-base font-bold text-slate-900">${t("registrarAsistencia")}</h2>
+              <span class="px-2.5 py-1 rounded-full text-xs font-semibold ${turnoAbierto ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600"}">
+                ${turnoAbierto ? t("turnoActivo") : t("sinTurno")}
+              </span>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">${t("lugarTrabajo")}</label>
+              <input
+                id="inputProyecto"
+                type="text"
+                value=""
+                placeholder="${t("placeholderLugar")}"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600"
+              />
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                onclick="registrarEntradaLibre()"
+                class="w-full py-3.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm sm:text-base shadow-sm transition"
+              >
+                ▶ ${t("btnEntrada")}
+              </button>
+              <button
+                type="button"
+                onclick="registrarSalidaLibre()"
+                class="w-full py-3.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm sm:text-base shadow-sm transition"
+              >
+                ■ ${t("btnSalida")}
+              </button>
+            </div>
+          </div>
+
+          <div class="rounded-2xl overflow-hidden border border-slate-300 shadow-sm bg-white">
+            <div class="bg-blue-900 text-white px-3 py-2.5 flex items-center justify-between gap-2">
+              <div class="font-bold text-sm">${t("registroSemanal")}</div>
+              <div class="text-[11px] font-medium text-blue-100">${diasSemana[0].fechaCorta} - ${diasSemana[6].fechaCorta}</div>
+              <a href="${mapUrl}" target="_blank" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-blue-50 text-blue-900 shadow-sm text-xs font-bold">
+                <span>📍</span> Map
+              </a>
+            </div>
+
+            <div class="bg-slate-50 border-b border-slate-200 px-3 py-2 flex items-center justify-between">
+              <button onclick="cambiarSemana(-1)" class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-xs font-semibold text-slate-700">${t("ant")}</button>
+              <span class="text-xs font-medium text-slate-600">${estado.usuarioActual.nombre}</span>
+              <button onclick="cambiarSemana(1)" ${estado.semanaOffset === 0 ? "disabled" : ""} class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 disabled:opacity-40 border border-slate-300 text-xs font-semibold text-slate-700">${t("sig")}</button>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm border-collapse">
+                <thead>
+                  <tr class="bg-blue-50 border-b border-blue-200 text-[11px] font-bold text-blue-900 uppercase">
+                    <th class="py-2 px-2 text-center border-r border-slate-200 w-24">${t("dia")}</th>
+                    <th class="py-2 px-2 text-center border-r border-slate-200">${t("entrada")}</th>
+                    <th class="py-2 px-2 text-center border-r border-slate-200">${t("salida")}</th>
+                    <th class="py-2 px-2 text-center border-r border-slate-200">${t("comida")}</th>
+                    <th class="py-2 px-2 text-center border-r border-slate-200">${t("lugar")}</th>
+                    <th class="py-2 px-2 text-center">${t("total")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${filasSemana}
+                </tbody>
+                <tfoot>
+                  <tr class="bg-blue-50 border-t-2 border-blue-200">
+                    <td colspan="5" class="py-3 px-4 text-right font-bold text-slate-800 text-sm">
+                      ${t("totalSemana")}
+                    </td>
+                    <td class="py-3 px-2 text-center font-extrabold text-blue-900 text-base">
+                      ${formatearMinutosHHMM(totalMinSemana)}
+                      <div class="text-[10px] font-semibold text-slate-500">(${(totalMinSemana / 60).toFixed(2)} hrs)</div>
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </div>
+
+          ${
+            estado.modalNota
+              ? `
+                <div class="fixed inset-0 bg-slate-900/50 flex items-center justify-center p-4 z-50">
+                  <form onsubmit="guardarModalNota(event)" class="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 space-y-3">
+                    <h3 class="text-lg font-bold text-slate-900">${t("notaDelDia")} (${estado.modalNota.fechaISO})</h3>
+                    <textarea id="inputModalNota" rows="4" placeholder="${t("escribirNota")}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600">${(estado.modalNota.texto || "").replace(/</g, "&lt;")}</textarea>
+                    <div class="flex justify-end gap-2 pt-2">
+                      <button type="button" onclick="cerrarModalNota()" class="px-4 py-2 rounded-xl border border-slate-300 text-sm hover:bg-slate-50">${t("cancelar")}</button>
+                      <button type="submit" class="px-4 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-sm font-semibold">${t("guardar")}</button>
+                    </div>
+                  </form>
+                </div>
+              `
+              : ""
+          }
+        </div>
+      `;
+    }
+
+    function renderAdmin() {
+      if (estado.trabajadorSeleccionadoId) {
+        const empSel = estado.empleados.find((e) => e.id === estado.trabajadorSeleccionadoId);
+        const regsEmp = estado.registros.filter((r) => r.empId === empSel.id);
+        const diasSemana = obtenerDiasSemana(estado.semanaOffset);
+        let totalMinSemana = 0;
+        const mapUrl = `https://www.google.com/maps?q=12.1508,-68.2768`;
+        const regEdit = estado.registroEditandoId
+          ? estado.registros.find((r) => r.id === estado.registroEditandoId)
+          : null;
+
+        const filasSemana = diasSemana
+          .map((dia) => {
+            const regsDia = regsEmp.filter((r) => r.fecha === dia.fechaISO);
+            if (regsDia.length === 0) {
+              return `
+                <tr class="border-b border-slate-200 bg-white">
+                  <td class="py-3 px-2 text-center border-r border-slate-200">
+                    <input type="checkbox" disabled class="w-4 h-4 accent-blue-600 opacity-40" />
+                  </td>
+                  <td class="py-3 px-2 text-center border-r border-slate-200 font-semibold text-blue-700 text-xs">
+                    <div>${dia.nombreDia}</div>
+                    <div>${dia.fechaCorta}</div>
+                  </td>
+                  <td class="py-3 px-2 text-center border-r border-slate-200 text-slate-400">-</td>
+                  <td class="py-3 px-2 text-center border-r border-slate-200 text-slate-400">-</td>
+                  <td class="py-3 px-2 text-center border-r border-slate-200 text-slate-400">-</td>
+                  <td class="py-3 px-2 text-center border-r border-slate-200 text-slate-400">-</td>
+                  <td class="py-3 px-2 text-center border-r border-slate-200 text-slate-400">-</td>
+                  <td class="py-3 px-2 text-center">
+                    <button
+                      type="button"
+                      onclick="crearYEditarDia('${empSel.id}', '${dia.fechaISO}')"
+                      class="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 text-[11px] font-semibold transition"
+                    >
+                      ${t("editar")}
+                    </button>
+                  </td>
+                </tr>
+              `;
+            }
+
+            return regsDia
+              .map((regDia, idxTurno) => {
+                const mins = calcularMinutosNetos(regDia);
+                totalMinSemana += mins;
+                const notaTexto = regDia.notaAdmin || "";
+                const pinIn = regDia.latIn ? `<a href="https://www.google.com/maps?q=${regDia.latIn},${regDia.lngIn}" target="_blank" class="text-rose-600 mr-1" title="GPS">📍</a>` : "";
+                const pinOut = regDia.latOut ? `<a href="https://www.google.com/maps?q=${regDia.latOut},${regDia.lngOut}" target="_blank" class="text-rose-600 mr-1" title="GPS">📍</a>` : "";
+                const etiquetaTurno = regsDia.length > 1 ? `<div class="text-[10px] text-slate-400 font-normal">${t("turno")} #${idxTurno + 1}</div>` : "";
+
+                return `
+                  <tr class="border-b border-slate-200 bg-white hover:bg-slate-50">
+                    <td class="py-2.5 px-2 text-center border-r border-slate-200">
+                      <input type="checkbox" ${regDia.tomoComida ? "checked" : ""} onchange="toggleComida('${regDia.id}')" class="w-4 h-4 accent-blue-600 cursor-pointer" title="${t("descontarComida")}" />
+                    </td>
+                    <td class="py-2.5 px-2 text-center border-r border-slate-200 font-semibold text-blue-700 text-xs">
+                      <div>${dia.nombreDia}</div>
+                      <div>${dia.fechaCorta}</div>
+                      ${etiquetaTurno}
+                    </td>
+                    <td class="py-2.5 px-2 text-center border-r border-slate-200 text-xs font-medium text-slate-800 whitespace-nowrap">
+                      ${regDia.entrada ? `${pinIn}${formatearHoraAMPM(regDia.entrada)}` : `<span class="text-amber-600 font-semibold">-</span>`}
+                    </td>
+                    <td class="py-2.5 px-2 text-center border-r border-slate-200 text-xs font-medium text-slate-800 whitespace-nowrap">
+                      ${regDia.salida ? `${pinOut}${formatearHoraAMPM(regDia.salida)}` : `<span class="text-slate-400">-</span>`}
+                    </td>
+                    <td class="py-2.5 px-2 text-center border-r border-slate-200 text-xs font-medium text-slate-700">
+                      ${regDia.tomoComida ? `${regDia.minutosComida} min` : "-"}
+                    </td>
+                    <td class="py-2.5 px-2 text-center border-r border-slate-200 text-xs font-medium text-slate-700">
+                      ${regDia.proyecto ? regDia.proyecto.replace(/</g, "&lt;") : `<span class="text-slate-400">-</span>`}
+                    </td>
+                    <td class="py-2.5 px-2 text-center border-r border-slate-200 text-xs font-bold text-slate-900">
+                      ${mins > 0 ? formatearMinutosHHMM(mins) : "-"}
+                    </td>
+                    <td class="py-2.5 px-2 text-center">
+                      <button
+                        type="button"
+                        onclick="estado.registroEditandoId='${regDia.id}'; render();"
+                        class="px-2.5 py-1 rounded-lg bg-blue-900 hover:bg-blue-800 text-white text-[11px] font-semibold shadow-sm transition"
+                      >
+                        ${t("editar")}
+                      </button>
+                    </td>
+                  </tr>
+                  ${
+                    notaTexto
+                      ? `<tr class="border-b border-slate-200 bg-amber-50/60">
+                          <td colspan="8" class="px-3 py-1.5 text-[11px] text-amber-800">
+                            <strong>${t("nota")}:</strong> ${notaTexto.replace(/</g, "&lt;")}
+                          </td>
+                        </tr>`
+                      : ""
+                  }
+                `;
+              })
+              .join("");
+          })
+          .join("");
+
+        return `
+          <div class="space-y-4">
+            ${estado.mensaje ? `<div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm">${estado.mensaje}</div>` : ""}
+
+            <div class="rounded-2xl overflow-hidden border border-slate-300 shadow-sm bg-white">
+              <div class="bg-blue-900 text-white px-3 py-2.5 flex items-center justify-between gap-2">
+                <button
+                  onclick="estado.trabajadorSeleccionadoId=null; render();"
+                  class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white hover:bg-blue-50 text-blue-900 shadow-sm text-xs font-bold"
+                >
+                  ${t("volver")}
+                </button>
+                <div class="text-center min-w-0">
+                  <div class="font-bold text-sm sm:text-base truncate">${empSel.nombre}</div>
+                  <div class="text-[11px] text-blue-100">${diasSemana[0].fechaCorta} - ${diasSemana[6].fechaCorta}</div>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  ${botonIdiomaHTML()}
+                  <a href="${mapUrl}" target="_blank" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white hover:bg-blue-50 text-blue-900 shadow-sm text-xs font-bold">
+                    <span>📍</span> Map
+                  </a>
+                </div>
+              </div>
+
+              <div class="bg-slate-50 border-b border-slate-200 px-3 py-2 flex items-center justify-between">
+                <button onclick="cambiarSemana(-1)" class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-xs font-semibold text-slate-700">${t("semanaAnt")}</button>
+                <span class="text-xs font-medium text-slate-500 hidden sm:inline">${t("tocaFechaEditar")}</span>
+                <button onclick="cambiarSemana(1)" ${estado.semanaOffset === 0 ? "disabled" : ""} class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 disabled:opacity-40 border border-slate-300 text-xs font-semibold text-slate-700">${t("semanaSig")}</button>
+              </div>
+
+              <div class="overflow-x-auto">
+                <table class="w-full text-sm border-collapse">
+                  <thead>
+                    <tr class="bg-blue-50 border-b border-blue-200 text-[11px] font-bold text-blue-900 uppercase">
+                      <th class="py-2 px-2 text-center border-r border-slate-200 w-10">✓</th>
+                      <th class="py-2 px-2 text-center border-r border-slate-200 w-24">${t("dia")}</th>
+                      <th class="py-2 px-2 text-center border-r border-slate-200">${t("entrada")}</th>
+                      <th class="py-2 px-2 text-center border-r border-slate-200">${t("salida")}</th>
+                      <th class="py-2 px-2 text-center border-r border-slate-200">${t("comida")}</th>
+                      <th class="py-2 px-2 text-center border-r border-slate-200">${t("lugar")}</th>
+                      <th class="py-2 px-2 text-center border-r border-slate-200">${t("total")}</th>
+                      <th class="py-2 px-2 text-center w-20">${t("accion")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${filasSemana}
+                  </tbody>
+                  <tfoot>
+                    <tr class="bg-blue-50 border-t-2 border-blue-200">
+                      <td colspan="7" class="py-3 px-4 text-right font-bold text-slate-800 text-sm">
+                        ${t("totalSemana")}
+                      </td>
+                      <td class="py-3 px-2 text-center font-extrabold text-blue-900 text-base">
+                        ${formatearMinutosHHMM(totalMinSemana)}
+                        <div class="text-[10px] font-semibold text-slate-500">(${(totalMinSemana / 60).toFixed(2)} hrs)</div>
+                      </td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </div>
+
+            ${
+              regEdit
+                ? `
+                  <div class="fixed inset-0 bg-slate-900/50 flex items-center justify-center p-4 z-50">
+                    <form onsubmit="guardarEdicionRegistro(event, '${regEdit.id}')" class="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 space-y-3">
+                      <h3 class="text-lg font-bold text-slate-900">${t("editarRegistro")} (${regEdit.fecha})</h3>
+                      <div class="grid grid-cols-2 gap-3">
+                        <div>
+                          <label class="block text-xs font-medium text-slate-600 mb-1">${t("entrada")}</label>
+                          <input id="editEntrada" type="time" value="${regEdit.entrada || ""}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+                        </div>
+                        <div>
+                          <label class="block text-xs font-medium text-slate-600 mb-1">${t("salida")}</label>
+                          <input id="editSalida" type="time" value="${regEdit.salida || ""}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+                        </div>
+                      </div>
+                      <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">${t("proyectoLugar")}</label>
+                        <input id="editProyecto" type="text" value="${(regEdit.proyecto || "").replace(/"/g, "&quot;")}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+                      </div>
+                      <div class="flex items-center justify-between gap-3">
+                        <label class="inline-flex items-center gap-2 text-sm text-slate-700">
+                          <input id="editComida" type="checkbox" ${regEdit.tomoComida ? "checked" : ""} class="w-4 h-4 accent-blue-600" />
+                          ${t("descontarComida")}
+                        </label>
+                        <div class="flex items-center gap-1.5">
+                          <input id="editMinsComida" type="number" min="0" max="240" value="${regEdit.minutosComida || 60}" class="w-20 px-3 py-1.5 rounded-xl border border-slate-300 text-sm" />
+                          <span class="text-xs text-slate-500">min</span>
+                        </div>
+                      </div>
+                      <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">${t("nota")}</label>
+                        <textarea id="editNota" rows="2" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">${(regEdit.notaAdmin || "").replace(/</g, "&lt;")}</textarea>
+                      </div>
+                      <div class="flex justify-end gap-2 pt-2">
+                        <button type="button" onclick="estado.registroEditandoId=null; render();" class="px-4 py-2 rounded-xl border border-slate-300 text-sm">${t("cancelar")}</button>
+                        <button type="submit" class="px-4 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-sm font-semibold">${t("guardar")}</button>
+                      </div>
+                    </form>
+                  </div>
+                `
+                : ""
+            }
+          </div>
+        `;
+      }
+
+      const tarjetasTrabajadores = estado.empleados
+        .map((emp) => {
+          const regs = estado.registros.filter((r) => r.empId === emp.id);
+          const totalMin = regs.reduce((acc, r) => acc + calcularMinutosNetos(r), 0);
+          const totalHoras = (totalMin / 60).toFixed(2);
+          const dias = new Set(regs.map((r) => r.fecha)).size;
+          const pendientes = regs.filter((r) => !r.entrada || !r.salida).length;
+
+          return `
+            <button
+              type="button"
+              onclick="estado.trabajadorSeleccionadoId='${emp.id}'; estado.semanaOffset=0; render();"
+              class="w-full text-left bg-white hover:bg-blue-50/50 border border-slate-200 hover:border-blue-300 rounded-2xl p-4 shadow-sm transition flex items-center justify-between gap-3"
+            >
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-11 h-11 rounded-xl bg-blue-100 text-blue-900 font-bold flex items-center justify-center shrink-0">
+                  ${emp.nombre.split(" ").map((n) => n[0]).slice(0, 2).join("")}
+                </div>
+                <div class="min-w-0">
+                  <div class="font-bold text-slate-900 truncate">${emp.nombre}</div>
+                  <div class="text-xs text-slate-500">ID: ${emp.id} • ${emp.puesto}</div>
+                </div>
+              </div>
+              <div class="text-right shrink-0">
+                <div class="font-extrabold text-blue-900 text-sm sm:text-base">${totalHoras} hrs</div>
+                <div class="text-[11px] text-slate-500">${dias} ${t("dias")}${pendientes > 0 ? ` • <span class="text-amber-600 font-semibold">${pendientes} ${t("pend")}</span>` : ""}</div>
+              </div>
+            </button>
+          `;
+        })
+        .join("");
+
+      const diasSemanaResumen = obtenerDiasSemana(estado.semanaOffset);
+      const fechasSemanaSet = new Set(diasSemanaResumen.map((d) => d.fechaISO));
+      let totalMinEquipoSemana = 0;
+      const itemsResumenEquipo = estado.empleados
+        .map((emp) => {
+          const minsEmpSem = estado.registros
+            .filter((r) => r.empId === emp.id && fechasSemanaSet.has(r.fecha))
+            .reduce((acc, r) => acc + calcularMinutosNetos(r), 0);
+          totalMinEquipoSemana += minsEmpSem;
+          return `
+            <div class="flex items-center justify-between bg-white border border-blue-100 rounded-xl px-3 py-2 text-xs">
+              <span class="font-medium text-slate-700 truncate pr-2">${emp.nombre}</span>
+              <span class="font-bold text-blue-900 whitespace-nowrap">${formatearMinutosHHMM(minsEmpSem)} <span class="font-normal text-slate-400">(${(minsEmpSem / 60).toFixed(1)}h)</span></span>
+            </div>
+          `;
+        })
+        .join("");
+
+      return `
+        <div class="space-y-4">
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h1 class="text-lg sm:text-xl font-bold text-slate-900">${t("panelAdmin")}</h1>
+              <p class="text-xs text-slate-500">${t("panelAdminSub")}</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              ${botonIdiomaHTML()}
+              <button onclick="abrirModalNuevoTrabajador()" class="px-3.5 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-sm font-semibold">
+                + ${t("agregarTrabajador")}
+              </button>
+              <button onclick="abrirModalExportar()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold">
+                ${t("exportarExcel")}
+              </button>
+              <button onclick="cerrarSesion()" class="px-3.5 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 text-sm font-medium">
+                ${t("cerrarSesion")}
+              </button>
+            </div>
+          </div>
+
+          <div class="bg-blue-50/80 rounded-2xl border border-blue-200 p-4 shadow-sm space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-sm font-bold text-blue-900">${t("resumenSemanalTodos")}</h2>
+                <p class="text-[11px] text-blue-700">${diasSemanaResumen[0].fechaCorta} - ${diasSemanaResumen[6].fechaCorta}</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <button onclick="cambiarSemana(-1)" class="px-2.5 py-1 rounded-lg bg-white hover:bg-blue-100 border border-blue-200 text-xs font-semibold text-blue-900">${t("ant")}</button>
+                <button onclick="cambiarSemana(1)" ${estado.semanaOffset === 0 ? "disabled" : ""} class="px-2.5 py-1 rounded-lg bg-white hover:bg-blue-100 disabled:opacity-40 border border-blue-200 text-xs font-semibold text-blue-900">${t("sig")}</button>
+                <div class="px-3 py-1.5 rounded-xl bg-blue-900 text-white text-xs sm:text-sm font-extrabold shadow-sm">
+                  ${formatearMinutosHHMM(totalMinEquipoSemana)} hrs
+                </div>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+              ${itemsResumenEquipo}
+            </div>
+          </div>
+
+          <form onsubmit="guardarAvisoAdmin(event)" class="bg-white rounded-2xl border border-blue-200 p-4 shadow-sm space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-sm font-bold text-blue-900">📢 ${t("avisoAdminTitulo")}</h2>
+                <p class="text-[11px] text-slate-500">${t("avisoAdminSub")}</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="borrarAvisoAdmin()" class="px-3 py-1.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-xs font-semibold text-slate-700">
+                  ${t("btnBorrar")}
+                </button>
+                <button type="submit" class="px-3.5 py-1.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-xs font-semibold">
+                  ${t("btnPublicar")}
+                </button>
+              </div>
+            </div>
+            <textarea
+              id="inputAvisoAdmin"
+              rows="2"
+              placeholder="${t("avisoAdminPlaceholder")}"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600"
+            >${(estado.avisoAdmin || "").replace(/</g, "&lt;")}</textarea>
+          </form>
+
+          ${estado.mensaje ? `<div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm">${estado.mensaje}</div>` : ""}
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            ${tarjetasTrabajadores}
+          </div>
+
+          ${
+            estado.modalNuevoTrabajador
+              ? `
+                <div class="fixed inset-0 bg-slate-900/50 flex items-center justify-center p-4 z-50">
+                  <form onsubmit="guardarNuevoTrabajador(event)" class="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 space-y-3">
+                    <div>
+                      <h3 class="text-lg font-bold text-slate-900">${t("nuevoTrabajadorTitulo")}</h3>
+                      <p class="text-xs text-slate-500 mt-0.5">${t("nuevoTrabajadorSub")}</p>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                      <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">${t("idUsuario")}</label>
+                        <input id="nuevoEmpId" type="text" required value="${sugerirSiguienteId()}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600" />
+                      </div>
+                      <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">${t("labelPass")}</label>
+                        <input id="nuevoEmpPass" type="text" required value="123" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600" />
+                      </div>
+                    </div>
+                    <div>
+                      <label class="block text-xs font-medium text-slate-600 mb-1">${t("nombreCompleto")}</label>
+                      <input id="nuevoEmpNombre" type="text" required placeholder="${t("placeholderNombre")}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600" />
+                    </div>
+                    <div>
+                      <label class="block text-xs font-medium text-slate-600 mb-1">${t("puesto")}</label>
+                      <input id="nuevoEmpPuesto" type="text" placeholder="${t("placeholderPuesto")}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600" />
+                    </div>
+                    <div class="flex justify-end gap-2 pt-2">
+                      <button type="button" onclick="cerrarModalNuevoTrabajador()" class="px-4 py-2 rounded-xl border border-slate-300 text-sm hover:bg-slate-50">${t("cancelar")}</button>
+                      <button type="submit" class="px-4 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-sm font-semibold">${t("guardar")}</button>
+                    </div>
+                  </form>
+                </div>
+              `
+              : ""
+          }
+
+          ${
+            estado.modalExportar
+              ? (() => {
+                  const semanas = obtenerListaSemanas(12);
+                  const opcionesDesde = semanas
+                    .map(
+                      (s) =>
+                        `<option value="${s.numero}" ${s.numero === estado.exportDesde ? "selected" : ""}>#${s.numero} (${s.etiqueta})</option>`
+                    )
+                    .join("");
+                  const opcionesHasta = semanas
+                    .map(
+                      (s) =>
+                        `<option value="${s.numero}" ${s.numero === estado.exportHasta ? "selected" : ""}>#${s.numero} (${s.etiqueta})</option>`
+                    )
+                    .join("");
+                  return `
+                    <div class="fixed inset-0 bg-slate-900/50 flex items-center justify-center p-4 z-50">
+                      <form onsubmit="confirmarExportarExcel(event)" class="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 space-y-4">
+                        <div>
+                          <h3 class="text-lg font-bold text-slate-900">${t("exportarTitulo")}</h3>
+                          <p class="text-xs text-slate-500 mt-1">${t("exportarSub")}</p>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">${t("semanaDesde")}</label>
+                            <select id="exportDesde" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white">
+                              ${opcionesDesde}
+                            </select>
+                          </div>
+                          <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">${t("semanaHasta")}</label>
+                            <select id="exportHasta" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white">
+                              ${opcionesHasta}
+                            </select>
+                          </div>
+                        </div>
+                        <div class="flex flex-wrap gap-1.5 pt-1">
+                          <button type="button" onclick="document.getElementById('exportDesde').value=1; document.getElementById('exportHasta').value=10;" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700">1-10</button>
+                          <button type="button" onclick="document.getElementById('exportDesde').value=10; document.getElementById('exportHasta').value=11;" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700">10-11</button>
+                          <button type="button" onclick="document.getElementById('exportDesde').value=1; document.getElementById('exportHasta').value=3;" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700">1-3</button>
+                          <button type="button" onclick="document.getElementById('exportDesde').value=1; document.getElementById('exportHasta').value=1;" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700">1-1</button>
+                        </div>
+                        <div class="flex justify-end gap-2 pt-2">
+                          <button type="button" onclick="cerrarModalExportar()" class="px-4 py-2 rounded-xl border border-slate-300 text-sm hover:bg-slate-50">${t("cancelar")}</button>
+                          <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold">${t("descargarExcel")}</button>
+                        </div>
+                      </form>
+                    </div>
+                  `;
+                })()
+              : ""
+          }
+        </div>
+      `;
+    }
+
+    function render() {
+      const app = document.getElementById("app");
+      if (!app) return;
+      if (estado.vista === "login") app.innerHTML = renderLogin();
+      else if (estado.vista === "empleado") app.innerHTML = renderEmpleado();
+      else app.innerHTML = renderAdmin();
+    }
+
+    // Inicializar
+    if (!cargarDesdeLocal()) {
+      generarDatosEjemplo();
+      guardarEnLocal();
+    }
+    render();
+  </script>
+</body>
+</html>
